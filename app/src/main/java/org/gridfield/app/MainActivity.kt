@@ -544,7 +544,7 @@ class MainActivity : ComponentActivity() {
             if (Layer.IMPORT in settings.layers) state.imports.forEach { addAll(it.features) }
         }
         if (features != visibleFeatures || previous?.parcelLabels != settings.parcelLabels ||
-            previous?.detailedLabels != settings.detailedLabels
+            previous.detailedLabels != settings.detailedLabels
         ) {
             annotations.draw(features, settings.parcelLabels, settings.detailedLabels)
             visibleFeatures = features

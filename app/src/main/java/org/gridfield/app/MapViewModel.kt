@@ -185,7 +185,6 @@ internal class MapViewModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() {
         waypointRepo.close()
-        super.onCleared()
     }
 
     private fun refresh() {

@@ -4,8 +4,8 @@ GridField is an Android map for finding, reading, and displaying Military Grid R
 
 ## Build and install
 
-1. Open the extracted `GridField` directory in Android Studio Ladybug or later.
-2. Use JDK 17 or 21 as the Gradle JDK. Install **Android SDK Platform 35**, **Android SDK Build-Tools 35.0.0**, and **Android SDK Platform-Tools** in SDK Manager.
+1. Open the extracted `GridField` directory in Android Studio Narwhal 3 Feature Drop (2025.1.3) or later.
+2. Use JDK 17 or 21 as the Gradle JDK. Install **Android SDK Platform 36**, **Android SDK Build-Tools 36.0.0**, and **Android SDK Platform-Tools** in SDK Manager.
 3. Let Gradle sync, then run the `app` configuration on an Android 8.0 or later device or emulator. The first build needs access to Google Maven, Maven Central, and the Gradle distribution.
 
 The Gradle wrapper is included. From a terminal with the Android SDK configured, run:
@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On Windows, use `gradlew.bat :app:assembleDebug`. Android Gradle Plugin signs debug builds using the local Android debug key. For a distributable release build, select **Build → Generate Signed Bundle / APK → APK** in Android Studio, choose your own keystore, and select the release variant. A release key is required to rebuild or update an APK already installed under that key.
 
-The app targets SDK 35, with a minimum SDK of 26.
+The app compiles against SDK 36 and targets SDK 35, with a minimum SDK of 26.
 
 ## Tests
 
