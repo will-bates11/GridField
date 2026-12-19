@@ -6,10 +6,10 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ### Changed
 
-- The app now targets Android 16 (SDK 36) and compiles against SDK 37.
+- The app now targets and compiles against Android 17 (SDK 37).
 - The build moved to Android Gradle Plugin 9.5.3 and Gradle 9.9.4, using the plugin's built-in Kotlin support.
 - Updated OkHttp to 5.5.1 and protobuf to 4.37.1.
-- Building and testing now require JDK 21, so the tests can simulate Android 16.
+- Building and testing now require JDK 21, so the tests can simulate current Android versions.
 ## [1.4.1] - 2026-12-19
 
 ### Changed
