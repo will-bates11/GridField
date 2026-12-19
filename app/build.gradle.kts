@@ -1,10 +1,8 @@
 import com.google.protobuf.gradle.*
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("com.google.protobuf")
 }
 
@@ -16,7 +14,7 @@ val keystore = Properties().apply { if (keystoreFile.isFile) keystoreFile.inputS
 
 android {
     namespace = "org.gridfield.app"
-    compileSdk = 36
+    compileSdk = 37
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -62,11 +60,10 @@ android {
         disable += "SetTextI18n"
         // Style suggestions for core-ktx helpers, which is not a direct dependency.
         disable += "UseKtx"
+        // Reported against the keep rules shipped inside mgrs-android, which
+        // this project cannot change. The build ignores the option it flags.
+        disable += "GlobalOptionInConsumerRules"
     }
-}
-
-kotlin {
-    compilerOptions { jvmTarget = JvmTarget.JVM_17 }
 }
 
 dependencies {
