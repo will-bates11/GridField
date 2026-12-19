@@ -37,6 +37,10 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.locationtech.jts:jts-core:1.20.0")
     implementation("com.google.protobuf:protobuf-javalite:3.25.8")
+
+    testImplementation("junit:junit:4.13.2")
+    // The android.jar used by local unit tests only stubs org.json.
+    testImplementation("org.json:json:20250517")
 }
 
 protobuf {

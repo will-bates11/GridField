@@ -19,6 +19,16 @@ On Windows, use `gradlew.bat :app:assembleDebug`. Android Gradle Plugin signs de
 
 The app targets SDK 35, with a minimum SDK of 26.
 
+## Tests
+
+Local unit tests run on the JVM and need no device or emulator:
+
+```sh
+./gradlew :app:testDebugUnitTest
+```
+
+They cover MGRS search and formatting, GeoJSON parsing, vector tile decoding, and the coordinate and area models. KML and KMZ parsing, storage, networking, and the map views depend on the Android framework and are outside the local unit tests.
+
 ## Use the map
 
 - Drag to pan, pinch or use the zoom controls, and twist with two fingers to rotate. Tap **N** to return to north up.

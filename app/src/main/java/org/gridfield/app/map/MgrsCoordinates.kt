@@ -31,7 +31,7 @@ internal object MgrsCoordinates {
         val mgrs = if (type == GridType.HUNDRED_KILOMETER) {
             // The NGA parser can adjust a square-only origin at the zone edge.
             // Restore the named square's actual UTM origin before clipping it.
-            MGRS.create(zone, band, groups[3][0], groups[3][1], 0L, 0L)
+            MGRS.create(zone, band, groups[3].single(), groups[4].single(), 0L, 0L)
         } else parsed
         val point = if (type == GridType.GZD) gridZone.bounds.centroid.toDegrees()
         else findCellPoint(mgrs, type)
