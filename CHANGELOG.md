@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.6] - 2026-12-19
+
 ### Added
 
 - MIL-STD-2525C military symbols. Symbols are drawn from their 15 character symbol codes with standard frames and colors for friend, hostile, neutral, and unknown, echelon marks, headquarters, task force, and feint or dummy modifiers, anticipated, damaged, and destroyed status, and designation, higher formation, quantity, and additional information text. About 110 units, equipment, installations, air, sea, subsurface, special operations, and activity symbols are listed.
@@ -63,7 +65,8 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.5...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.6...HEAD
+[1.6]: https://github.com/will-bates11/GridField/compare/v1.5...v1.6
 [1.5]: https://github.com/will-bates11/GridField/compare/v1.4.1...v1.5
 [1.4.1]: https://github.com/will-bates11/GridField/compare/v1.4...v1.4.1
 [1.4]: https://github.com/will-bates11/GridField/compare/v1.3...v1.4
