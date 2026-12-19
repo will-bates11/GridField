@@ -1,0 +1,39 @@
+# Changelog
+
+Notable changes to GridField are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers match the app's `versionName`.
+
+## [Unreleased]
+
+### Fixed
+
+- Searching by a bare 100 km square, such as `31U DQ`, was rejected as an invalid reference. It now centers on the named square.
+- Parcel requests identified the app as version 1.0. Every map request now sends the same identifier, built from the app version.
+
+### Security
+
+- Saved waypoints, imported overlays, settings, and map caches are excluded from cloud backup and from device-to-device transfer. On Android 12 and later, `allowBackup="false"` alone no longer prevented device transfer.
+
+### Changed
+
+- The app now builds with Android Gradle Plugin 8.13.2, Gradle 8.14.9, and Kotlin 2.3.21, and compiles against SDK 36. The target SDK stays at 35.
+- Updated AndroidX Activity to 1.13.1 and Lifecycle to 2.11.1.
+
+### Added
+
+- Automated tests for MGRS search and formatting, GeoJSON, KML, and KMZ import, vector tile decoding, waypoint storage and export, the parcel query cache, settings persistence, and app startup.
+- A CI workflow that runs the tests, lint, and a debug build on every push to `main`.
+
+## [1.3] - 2026-12-19
+
+First public release.
+
+- MGRS grid overlay from grid zones down to 1 m spacing, with search by reference and a map-center and GPS readout at 4, 6, 8, or 10 digit precision.
+- Street, satellite, and topographic basemaps, with close-up street detail drawn from OpenStreetMap vector tiles.
+- 3D terrain view with elevation, and a bundled Mount Rainier preview that works offline.
+- Saved waypoints with symbols, notes, and GeoJSON export.
+- Public parcel overlays for Massachusetts, North Carolina, and King County, Washington, and OpenStreetMap landmark, road, and building overlays.
+- KML, KMZ, and GeoJSON import.
+- Cached basemap tiles, vector tiles, and parcel responses for offline use.
+
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.3...HEAD
+[1.3]: https://github.com/will-bates11/GridField/releases/tag/v1.3

@@ -17,7 +17,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On Windows, use `gradlew.bat :app:assembleDebug`. Android Gradle Plugin signs debug builds using the local Android debug key. For a distributable release build, select **Build → Generate Signed Bundle / APK → APK** in Android Studio, choose your own keystore, and select the release variant. A release key is required to rebuild or update an APK already installed under that key.
 
-The app compiles against SDK 36 and targets SDK 35, with a minimum SDK of 26.
+The app compiles against SDK 36 and targets SDK 35, with a minimum SDK of 26. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Tests
 
