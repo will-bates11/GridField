@@ -1,0 +1,27 @@
+[
+  {
+    "id": "massgis",
+    "name": "MassGIS",
+    "url": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0",
+    "bounds": [-73.52, 41.18, -69.85, 42.90],
+    "objectId": "OBJECTID",
+    "fields": {"APN": "MAP_PAR_ID", "Owner": "OWNER1", "Lot size": "LOT_SIZE", "Lot size units": "LOT_UNITS", "Address": "SITE_ADDR", "Land use": "USE_DESC"},
+    "lotSizeFields": ["LOT_SIZE", "LOT_UNITS"]
+  },
+  {
+    "id": "nc-onemap",
+    "name": "NC OneMap",
+    "url": "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/FeatureServer/1",
+    "bounds": [-84.33, 33.80, -75.38, 36.59],
+    "objectId": "objectid",
+    "fields": {"APN": "parno", "Owner": "ownname", "Acres": "gisacres", "Address": "siteadd", "County": "cntyname", "Land use": "parusedesc"}
+  },
+  {
+    "id": "king-county",
+    "name": "King County GIS",
+    "url": "https://services.arcgis.com/Ej0PsM5Aw677QF1W/arcgis/rest/services/PARCEL_ADDRESS_PUB_AREA_3069/FeatureServer/0",
+    "bounds": [-122.60, 47.06, -120.90, 47.80],
+    "objectId": "OBJECTID",
+    "fields": {"APN": "PIN", "Acres": "KCA_ACRES", "Address": "ADDR_FULL", "Zoning": "KCA_ZONING", "Land use": "PREUSE_DESC"}
+  }
+]

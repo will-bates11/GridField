@@ -1,0 +1,67 @@
+# GridField
+
+GridField is an Android map for finding, reading, and displaying Military Grid Reference System coordinates. It uses Kotlin, Android Views, an AndroidX ViewModel, osmdroid, MapLibre GL JS for the 3D view, and the official NGA MGRS Android library.
+
+## Build and install
+
+1. Open the extracted `GridField` directory in Android Studio Ladybug or later.
+2. Use JDK 17 or 21 as the Gradle JDK. Install **Android SDK Platform 35**, **Android SDK Build-Tools 35.0.0**, and **Android SDK Platform-Tools** in SDK Manager.
+3. Let Gradle sync, then run the `app` configuration on an Android 8.0 or later device or emulator. The first build needs access to Google Maven, Maven Central, and the Gradle distribution.
+
+The Gradle wrapper is included. From a terminal with the Android SDK configured, run:
+
+```sh
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Windows, use `gradlew.bat :app:assembleDebug`. Android Gradle Plugin signs debug builds using the local Android debug key. For a distributable release build, select **Build → Generate Signed Bundle / APK → APK** in Android Studio, choose your own keystore, and select the release variant. A release key is required to rebuild or update an APK already installed under that key.
+
+The app targets SDK 35, with a minimum SDK of 26.
+
+## Use the map
+
+- Drag to pan, pinch or use the zoom controls, and twist with two fingers to rotate. Tap **N** to return to north up.
+- Search by MGRS grid-zone designator, square ID, or numeric reference. For example, enter `31U DQ 48251 11932` to find the Eiffel Tower. Spaces and lowercase letters are accepted.
+- Tap the location control and grant approximate or precise Android location access. The GPS display shows available estimated accuracy. Moving the map manually stops camera follow. Tap the center or GPS coordinate to copy it.
+- Use **Layers** to choose a basemap and toggle the grid, parcels, OSM landmarks, roads, buildings, or imported overlays. Coordinate precision is selectable at 4, 6, 8, or 10 digits, corresponding to 1 km, 100 m, 10 m, or 1 m cells. Coordinate precision describes grid size. The GPS accuracy estimate is shown separately.
+- Tap a rendered parcel, road, building, landmark, or imported shape for its available attributes. Enable **Owner and acreage on labels** to include these fields on parcel labels when available and when zoomed in.
+- Choose **Import KML, KMZ or GeoJSON** from **Layers**. Files are copied into app storage and work offline. Imports support point, line, polygon, and multipart features, including polygon holes. KML NetworkLinks, imagery, custom styles, and 3D models are outside the supported geometry types. Imports are limited to 12 MiB unpacked, 3,500 features, and 100,000 vertices per file.
+
+## Close-up street detail
+
+- Select **Street map** in **Layers** and zoom in. From zoom 15 through zoom 22, roads and building outlines are redrawn from OpenStreetMap vectors at the scale of the screen. Named streets, paths, parks, water, and house numbers are shown where the source contains them.
+- Tap the grid spacing pill to hide or restore the MGRS grid. Street mode softens the grid at close zoom so it does not overpower the streets and buildings. Satellite and topographic views keep their imagery and gain readable street labels at close zoom where vector data is available.
+- The map caches street vectors during normal use. A cached street tile can be zoomed in again offline without downloading a larger image. The ordinary raster map remains available as a fallback where street vectors are unavailable.
+
+OpenStreetMap coverage, address mapping, and satellite image resolution vary by location. Higher zoom redraws the available vectors more clearly while aerial imagery retains its provider's original resolution.
+
+## 3D terrain
+
+- Tap **3D** on the map to switch to a perspective view at the current center and zoom. Use the **Tilt** slider or a two-finger tilt gesture. The compass resets the heading. Tap **2D** to return to the planar map at the current view.
+- The 3D view uses actual elevation tiles, with the selected basemap and NGA grid draped over the terrain. Close-up Street map views use the same street vector data and draw labels at the visible scale. MGRS search, the map-center readout, foreground GPS, waypoint editing, and configured overlays are available in both modes.
+- Tap **Explore Mount Rainier** for a bundled set of real elevation and aerial imagery tiles. The preview works without internet access. **Return to map** restores the previous 3D camera.
+- Away from the preview, the 3D renderer uses a separate cache for visited imagery and elevation tiles. Grid rendering, MGRS coordinates, and saved waypoints work independently of those tile downloads. The app returns to 2D if Android System WebView cannot start its WebGL renderer.
+
+The preview imagery is from [USDA and USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). Elevation tiles are from [Mapzen Terrain Tiles and source contributors](https://registry.opendata.aws/terrain-tiles/). The bundled MapLibre GL JS 5.24.0 license is in `app/src/main/assets/terrain/MAPLIBRE-LICENSE.txt`.
+
+## Saved waypoints
+
+- Long-press the map to plot a waypoint. To plot at a searched MGRS reference, go to the reference and choose **Points → Mark map center**. **Mark GPS position** is available when the app has a recent location fix.
+- Add an optional name and notes, then choose a symbol. The palette includes a pin, trailhead, camp, shelter, water, hazard, first aid, parking, and viewpoint. Symbols remain upright as the map rotates, and names appear when zoomed in.
+- Tap a marker or open it from **Points** to view or copy its coordinates, go to it, edit it, or delete it. **Layers → Saved waypoints** controls visibility.
+- Choose **Points → Export GeoJSON** to save a standard GeoJSON FeatureCollection with WGS 84 coordinates, names, notes, and symbol identifiers. Waypoints are stored on the device and work without internet access.
+
+## Grid, coverage, and data
+
+The NGA Android tile renderer draws transparent grid tiles locally. Its standard zoom bands transition from grid zones to 100 km squares, then 10 km, 1 km, 100 m, 10 m, and 1 m spacing. Labels appear where the tile scale leaves room. The NGA library supplies MGRS parsing, UTM conversion, zone bounds, and line and label geometry. Search centers on a point in the referenced cell, including cells clipped by zone boundaries. This NGA version supports the UTM portion of MGRS from 80°S to 84°N. Polar UPS references are outside this app's coverage.
+
+Public parcels are available in the configured areas from **MassGIS** (Massachusetts), **NC OneMap** (North Carolina), and **King County GIS** (Washington). Enable parcels at zoom 15 or higher. The endpoint URLs, coverage envelopes, and attribute mappings live in `app/src/main/assets/parcel_sources.json`. Add another compatible ArcGIS FeatureServer polygon layer by supplying an HTTPS URL ending in its layer number, a WGS 84 bounding box in west/south/east/north order, its object ID field, and public field mappings. The app sends bounded, paginated spatial queries only for visible coverage. Parcel limits and provider errors appear in the map status line.
+
+The OSM overlays read the public [OpenStreetMap Shortbread vector tiles](https://vector.openstreetmap.org/shortbread_v1/tilejson.json), with [VersaTiles](https://tiles.versatiles.org/tiles/osm/tiles.json) as a fallback. Landmarks and roads appear from zoom 13, and buildings from zoom 15. The service controls which features and attributes are included. Basemaps are [OpenStreetMap](https://www.openstreetmap.org/copyright), [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), and [OpenTopoMap](https://opentopomap.org/about). Basemap overzoom uses available parent tiles, with a maximum app zoom of 22.
+
+## Offline
+
+Visit the needed area and zoom levels while connected with the desired layers enabled. The app caches ordinary basemap tile requests, OSM vector tiles, and recent parcel responses. **Use cached map data only** disables new network requests from the map and its layer repository. Cached content is subject to provider coverage, cache limits, and eviction. A fresh installation ships without a basemap bundle. Grid drawing, MGRS conversion and search, device GPS, saved waypoints, and imported overlays work independently of the basemap.
+
+The app queries map services with the map viewport while the relevant layers are enabled. GPS is read in the foreground only. Imports stay in app storage.
