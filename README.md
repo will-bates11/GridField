@@ -27,7 +27,13 @@ Local unit tests run on the JVM and need no device or emulator:
 ./gradlew :app:testDebugUnitTest
 ```
 
-They cover MGRS search and formatting, GeoJSON parsing, vector tile decoding, and the coordinate and area models. KML and KMZ parsing, storage, networking, and the map views depend on the Android framework and are outside the local unit tests.
+They cover MGRS search and formatting, GeoJSON parsing, vector tile decoding, and the coordinate and area models. KML, KMZ, and GeoJSON import, waypoint storage and export, the parcel query cache, and settings persistence run against the Android framework through [Robolectric](https://robolectric.org/), which downloads its Android runtime from Maven Central on first use. Parcel tests use canned provider responses, so no test contacts a map service. The map views, the 3D terrain view, and live tile downloads are not covered by automated tests.
+
+Run the same checks as CI before pushing:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
 
 ## Use the map
 

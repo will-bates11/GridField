@@ -19,9 +19,12 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-class MapRepository(private val context: Context) {
-    private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(24, TimeUnit.SECONDS).build()
+class MapRepository internal constructor(private val context: Context, private val client: OkHttpClient) {
+    constructor(context: Context) : this(
+        context,
+        OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).callTimeout(24, TimeUnit.SECONDS).build()
+    )
+
     private val vectors = OsmVectorRepository(context)
     private val cacheDir = File(context.filesDir, "map-query-cache")
     private val sources: List<ParcelSource> by lazy {

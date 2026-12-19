@@ -27,6 +27,9 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    // Robolectric tests read the manifest and the bundled parcel sources.
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     lint {
         // The interface is English only and builds its text in code, so there
         // are no string resources for this check to point at.
@@ -47,6 +50,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // The android.jar used by local unit tests only stubs org.json.
     testImplementation("org.json:json:20250517")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 protobuf {
