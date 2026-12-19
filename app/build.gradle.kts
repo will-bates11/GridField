@@ -26,6 +26,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    lint {
+        // The interface is English only and builds its text in code, so there
+        // are no string resources for this check to point at.
+        disable += "SetTextI18n"
+    }
 }
 
 dependencies {
