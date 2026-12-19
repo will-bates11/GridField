@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.5] - 2026-12-19
+
 ### Changed
 
 - The app now targets and compiles against Android 17 (SDK 37).
@@ -48,7 +50,8 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.5...HEAD
+[1.5]: https://github.com/will-bates11/GridField/compare/v1.4.1...v1.5
 [1.4.1]: https://github.com/will-bates11/GridField/compare/v1.4...v1.4.1
 [1.4]: https://github.com/will-bates11/GridField/compare/v1.3...v1.4
 [1.3]: https://github.com/will-bates11/GridField/releases/tag/v1.3
