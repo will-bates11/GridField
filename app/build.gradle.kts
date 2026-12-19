@@ -77,7 +77,7 @@ dependencies {
     implementation("mil.nga.mgrs:mgrs-android:2.2.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.locationtech.jts:jts-core:1.20.0")
-    implementation("com.google.protobuf:protobuf-javalite:3.25.8")
+    implementation("com.google.protobuf:protobuf-javalite:4.37.1")
 
     testImplementation("junit:junit:4.13.2")
     // The android.jar used by local unit tests only stubs org.json.
@@ -86,7 +86,7 @@ dependencies {
 }
 
 protobuf {
-    protoc { artifact = "com.google.protobuf:protoc:3.25.8" }
+    protoc { artifact = "com.google.protobuf:protoc:4.37.1" }
     generateProtoTasks {
         all().configureEach {
             builtins {
