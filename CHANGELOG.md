@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.4] - 2026-12-19
+
 ### Fixed
 
 - Searching by a bare 100 km square, such as `31U DQ`, was rejected as an invalid reference. It now centers on the named square.
@@ -35,5 +37,6 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.3...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.4...HEAD
+[1.4]: https://github.com/will-bates11/GridField/compare/v1.3...v1.4
 [1.3]: https://github.com/will-bates11/GridField/releases/tag/v1.3
