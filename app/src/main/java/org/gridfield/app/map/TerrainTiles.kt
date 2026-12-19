@@ -113,7 +113,7 @@ internal class TerrainTiles(context: Context) {
                 client.newCall(request.build()).execute().use { reply ->
                     val type = reply.header("Content-Type")?.substringBefore(';')
                     if (!reply.isSuccessful || type !in listOf("image/png", "image/jpeg", "image/webp")) return@use null
-                    val bytes = reply.body?.byteStream()?.readBounded(2 * 1024 * 1024) ?: return@use null
+                    val bytes = reply.body.byteStream().readBounded(2 * 1024 * 1024)
                     response(requireNotNull(type), bytes.inputStream())
                 }
             }.getOrNull()

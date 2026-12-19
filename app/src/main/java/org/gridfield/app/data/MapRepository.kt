@@ -170,7 +170,7 @@ class MapRepository internal constructor(private val context: Context, private v
     private suspend fun requestJson(request: Request): JSONObject = suspendCancellableCoroutine { continuation ->
         val clientRequest = request.newBuilder().header("User-Agent", USER_AGENT).build()
         client.newCall(clientRequest).readAsync(continuation) { response ->
-            val bytes = response.body?.byteStream()?.readBounded(MAX_RESPONSE) ?: throw IOException("Empty response")
+            val bytes = response.body.byteStream().readBounded(MAX_RESPONSE)
             JSONObject(bytes.toString(Charsets.UTF_8))
         }
     }

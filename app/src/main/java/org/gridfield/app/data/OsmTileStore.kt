@@ -65,7 +65,7 @@ internal class OsmTileStore(context: Context) {
 
     private fun read(response: Response): OsmTilePayload {
         if (!response.isSuccessful) throw IOException("Vector tile returned HTTP ${response.code}")
-        val body = response.body ?: throw IOException("Empty vector tile response")
+        val body = response.body
         val type = body.contentType()
         if (type?.type == "text" || type?.subtype == "json") throw IOException("Unexpected vector tile format")
         val bytes = try {

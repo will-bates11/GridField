@@ -72,7 +72,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("mil.nga.mgrs:mgrs-android:2.2.3")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.locationtech.jts:jts-core:1.20.0")
     implementation("com.google.protobuf:protobuf-javalite:4.37.1")
 
