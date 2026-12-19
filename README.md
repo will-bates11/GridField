@@ -87,12 +87,28 @@ The preview imagery is from [USDA and USGS The National Map](https://basemap.nat
 
 ## Saved waypoints
 
-- Long-press the map to plot a waypoint. To plot at a searched MGRS reference, go to the reference and choose **Points → Mark map center**. **Mark GPS position** is available when the app has a recent location fix.
+- Long-press the map and choose **Waypoint** to plot one. To plot at a searched MGRS reference, go to the reference and choose **Points → Mark map center**. **Mark GPS position** is available when the app has a recent location fix.
 - Add an optional name and notes, then choose a symbol. The palette includes a pin, trailhead, camp, shelter, water, hazard, first aid, parking, and viewpoint. Symbols remain upright as the map rotates, and names appear when zoomed in.
 - Tap a marker or open it from **Points** to view or copy its coordinates, go to it, edit it, or delete it. **Layers → Saved waypoints** controls visibility.
 - Choose **Points → Export GeoJSON** to save a standard GeoJSON FeatureCollection with WGS 84 coordinates, names, notes, and symbol identifiers. Waypoints are stored on the device and work without internet access.
 
+## Mission diagrams and military symbols
+
+The pencil button at the lower left of the map opens a toolbar for building mission diagrams on the 2D map. Each mission or course of action is its own diagram that can be shown or hidden.
+
+- **Symbols.** Choose the symbol tool and tap the map. Pick the affiliation (friend, hostile, neutral, unknown), a category and symbol, and for units the echelon, headquarters, task force, and feint or dummy modifiers. Status can be present, anticipated (dashed frame), damaged, or destroyed. Designation, higher formation, quantity, and additional information are drawn around the frame. Any 15 character MIL-STD-2525C symbol code can also be typed directly. Control points such as checkpoints and contact points are in the last category.
+- **Lines, arrows, and areas.** Choose a tool and tap the map to add points. Drag the last point to adjust it, and double-tap or press the check button to finish. The freehand button lets one finger draw the shape instead. After finishing, pick what the shape is (phase line, boundary, FLOT, line of departure, objective, assembly area, engagement area, axis of advance, direction of attack, and others), its affiliation, whether it is planned (dashed), and a label.
+- **Text.** The text tool places a label at the tapped location.
+- **Editing.** With no tool active, tap a symbol or shape to select it. Drag a symbol or label to move it. Drag a shape's points to move them, drag a midpoint to add a point, or tap a point and use the remove button to delete it. The pencil in the bar reopens the item's details and the trash button deletes it.
+- **Snap.** While a tool is active, the snap button cycles between off, the 100 m MGRS grid, and the 10 m grid for new and moved points.
+- **Gestures.** One finger pans and two fingers zoom as usual. Taps only add points while a drawing tool is selected, and a long-press on the map offers to start a waypoint, symbol, line, arrow, area, or label at that spot.
+- **Missions.** The layers button in the toolbar lists the missions, with a switch for each one's visibility. The selected mission receives new symbols and drawings. Missions can be added, renamed, zoomed to, exported, and deleted there.
+- **Export and import.** A mission package holds the chosen missions and all saved waypoints. **GeoJSON** writes one FeatureCollection in which every feature carries its mission, its kind, its symbol code, and the MGRS reference of its location. **KMZ** writes a `doc.kml` that other map tools can display, plus the same GeoJSON so GridField can restore everything. Import a package from the missions list or with **Import KML, KMZ or GeoJSON** in **Layers**. Imported missions are added as new copies, and waypoints already on the device are not duplicated.
+
+Mission files are stored on the device, one GeoJSON file per mission. The symbol set is a core subset of MIL-STD-2525C, and diagrams are not shown in the 3D view yet.
+
 ## Grid, coverage, and data
+
 
 The NGA Android tile renderer draws transparent grid tiles locally. Its standard zoom bands transition from grid zones to 100 km squares, then 10 km, 1 km, 100 m, 10 m, and 1 m spacing. Labels appear where the tile scale leaves room. The NGA library supplies MGRS parsing, UTM conversion, zone bounds, and line and label geometry. Search centers on a point in the referenced cell, including cells clipped by zone boundaries. This NGA version supports the UTM portion of MGRS from 80°S to 84°N. Polar UPS references are outside this app's coverage.
 

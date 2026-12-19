@@ -87,6 +87,30 @@ internal class WaypointRepository(private val context: Context) {
             }
         }
 
+    /** Adds waypoints from a mission package, skipping any whose id is already stored. */
+    suspend fun restore(waypoints: List<Waypoint>): Int = withContext(Dispatchers.IO) {
+        val db = store.writableDatabase
+        var added = 0
+        db.beginTransaction()
+        try {
+            waypoints.forEach { waypoint ->
+                val values = ContentValues().apply {
+                    put("id", waypoint.id)
+                    put("latitude", waypoint.point.lat)
+                    put("longitude", waypoint.point.lon)
+                    put("title", waypoint.title.trim().take(80).ifBlank { waypoint.symbol.title })
+                    put("notes", waypoint.notes.trim().take(1000))
+                    put("symbol", waypoint.symbol.name)
+                }
+                if (db.insertWithOnConflict("waypoints", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L) added++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        added
+    }
+
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         store.writableDatabase.delete("waypoints", "id = ?", arrayOf(id))
     }

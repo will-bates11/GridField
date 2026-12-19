@@ -44,13 +44,21 @@ class ImportRepository(private val context: Context) {
         }
     }
 
-    suspend fun add(uri: Uri): ImportedLayer = withContext(Dispatchers.IO) {
+    suspend fun add(uri: Uri): ImportedLayer = checkNotNull(add(uri) { false })
+
+    /**
+     * Stores the file as an overlay, unless [claim] recognizes its contents as
+     * something else and takes them, in which case nothing is stored.
+     */
+    suspend fun add(uri: Uri, claim: (ByteArray) -> Boolean): ImportedLayer? = withContext(Dispatchers.IO) {
         val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
             ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Overlay"
         val contents = context.contentResolver.openInputStream(uri)?.use { it.readBounded(limit) }
             ?: error("Unable to open this file.")
+        if (claim(contents)) return@withContext null
         val id = UUID.randomUUID().toString()
+
         val originalName = displayName.map { character ->
             if (character == '/' || character == '\\' || character.isISOControl()) '_' else character
         }.joinToString("")

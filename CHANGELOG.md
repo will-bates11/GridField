@@ -4,6 +4,19 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- MIL-STD-2525C military symbols. Symbols are drawn from their 15 character symbol codes with standard frames and colors for friend, hostile, neutral, and unknown, echelon marks, headquarters, task force, and feint or dummy modifiers, anticipated, damaged, and destroyed status, and designation, higher formation, quantity, and additional information text. About 110 units, equipment, installations, air, sea, subsurface, special operations, and activity symbols are listed.
+- Mission diagrams on the 2D map: lines, arrows, areas, freehand strokes, and text labels, which can be marked as control measures such as phase lines, boundaries, the FLOT, objectives, assembly areas, and axes of advance.
+- A collapsible drawing toolbar with touch editing: tap to add points, drag to adjust, double-tap to finish, drag points and midpoints of a selected shape, and optional snapping to the 100 m or 10 m MGRS grid.
+- Missions and courses of action that can be shown, hidden, renamed, and deleted independently.
+- Mission packages: export and import of missions and waypoints as a single GeoJSON file or as KMZ.
+
+### Changed
+
+- A long-press on the map now offers a choice of what to add at that spot, with the waypoint first.
+
+
 ## [1.5] - 2026-12-19
 
 ### Changed

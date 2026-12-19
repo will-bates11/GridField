@@ -67,6 +67,8 @@ import org.gridfield.app.data.Coordinate
 import org.gridfield.app.data.Feature
 import org.gridfield.app.data.ImportedLayer
 import org.gridfield.app.data.Layer
+import org.gridfield.app.data.MissionGraphic
+import org.gridfield.app.data.MissionSymbol
 import org.gridfield.app.data.Shape
 import org.gridfield.app.data.USER_AGENT
 import org.gridfield.app.data.Waypoint
@@ -119,6 +121,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var annotations: FeatureOverlays
     private lateinit var fixOverlay: FixOverlay
     private lateinit var waypointOverlay: WaypointOverlay
+    private lateinit var missionTools: MissionTools
+    private var missionExport: Set<String>? = null
     private lateinit var search: EditText
     private lateinit var searchError: TextView
     private lateinit var centerText: TextView
@@ -167,6 +171,16 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("InvalidFragmentVersionForActivityResult")
     private val exportPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/geo+json")) { uri ->
         uri?.let(model::exportWaypoints)
+    }
+
+    @SuppressLint("InvalidFragmentVersionForActivityResult")
+    private val missionGeoJsonPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/geo+json")) { uri ->
+        uri?.let { model.exportMissions(it, missionExport, kmz = false) }
+    }
+
+    @SuppressLint("InvalidFragmentVersionForActivityResult")
+    private val missionKmzPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.google-earth.kmz")) { uri ->
+        uri?.let { model.exportMissions(it, missionExport, kmz = true) }
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -230,7 +244,7 @@ class MainActivity : ComponentActivity() {
             override fun singleTapConfirmedHelper(point: GeoPoint) = false
             override fun longPressHelper(point: GeoPoint): Boolean {
                 setFollowing(false)
-                editWaypoint(point.toCoordinate())
+                missionTools.showAddMenu(point.toCoordinate()) { editWaypoint(it) }
                 return true
             }
         })
@@ -238,6 +252,16 @@ class MainActivity : ComponentActivity() {
             waypointOverlay.markers, waypointOverlay.labels))
 
         buildScreen()
+        missionTools = MissionTools(this, map, mapFrame, model,
+            export = { ids, kmz, name ->
+                missionExport = ids
+                val file = name.filter { it.isLetterOrDigit() || it in " -_" }.trim().ifEmpty { "GridField-mission" }
+                if (kmz) missionKmzPicker.launch("$file.kmz") else missionGeoJsonPicker.launch("$file.geojson")
+            },
+            importFile = { filePicker.launch(arrayOf("*/*")) },
+            goTo = ::zoomTo)
+        // The diagram sits above every other layer so its handles get touches first.
+        map.overlays.add(missionTools.overlay)
         val camera = model.initialCamera()
         map.controller.setZoom(camera.zoom)
         map.controller.setCenter(camera.point.geo())
@@ -288,6 +312,17 @@ class MainActivity : ComponentActivity() {
                             is MapEvent.Imported -> {
                                 showImported(event.layer)
                                 toast("Imported ${event.layer.name}")
+                            }
+                            is MapEvent.MissionsImported -> {
+                                val items = event.missions.sumOf { it.items.size }
+                                toast("Imported ${event.missions.size} missions, $items items, and " +
+                                    "${event.waypoints} new waypoints", long = true)
+                                zoomTo(event.missions.flatMap { it.items }.flatMap { item ->
+                                    when (item) {
+                                        is MissionSymbol -> listOf(item.point)
+                                        is MissionGraphic -> item.points
+                                    }
+                                })
                             }
                         }
                     }
@@ -527,6 +562,7 @@ class MainActivity : ComponentActivity() {
         }
         grid.isEnabled = settings.grid
         waypointOverlay.render(state.waypoints, settings.waypointsVisible)
+        missionTools.render(state)
         val offline = settings.cacheOnly || !state.online
         if (map.useDataConnection() == offline) {
             map.setUseDataConnection(!offline)
@@ -590,6 +626,7 @@ class MainActivity : ComponentActivity() {
         }
         terrainControls.select(enabled, beforeSample != null)
         terrainControls.setPitch(terrainPitch)
+        missionTools.setAvailable(!enabled)
         updateMapCredit(model.state.value)
         updateMapMessage()
         moved()
@@ -1258,16 +1295,19 @@ class MainActivity : ComponentActivity() {
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    private fun showImported(layer: ImportedLayer) {
-        setFollowing(false)
-        val points = layer.features.asSequence().flatMap { it.shapes.asSequence() }.flatMap { shape ->
+    private fun showImported(layer: ImportedLayer) = zoomTo(
+        layer.features.asSequence().flatMap { it.shapes.asSequence() }.flatMap { shape ->
             when (shape) {
                 is Shape.Pin -> sequenceOf(shape.point)
                 is Shape.Line -> shape.points.asSequence()
                 is Shape.Polygon -> shape.rings.asSequence().flatten()
             }
-        }.toList()
+        }.toList())
+
+    private fun zoomTo(points: List<Coordinate>) {
         if (points.isEmpty()) return
+        setFollowing(false)
+
         val north = points.maxOf(Coordinate::lat).coerceIn(-85.05, 85.05)
         val south = points.minOf(Coordinate::lat).coerceIn(-85.05, 85.05)
         val east = points.maxOf(Coordinate::lon)
