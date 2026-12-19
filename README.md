@@ -15,9 +15,33 @@ The Gradle wrapper is included. From a terminal with the Android SDK configured,
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On Windows, use `gradlew.bat :app:assembleDebug`. Android Gradle Plugin signs debug builds using the local Android debug key. For a distributable release build, select **Build → Generate Signed Bundle / APK → APK** in Android Studio, choose your own keystore, and select the release variant. A release key is required to rebuild or update an APK already installed under that key.
+On Windows, use `gradlew.bat :app:assembleDebug`. Android Gradle Plugin signs debug builds using the local Android debug key. Debug builds are debuggable and are not meant for distribution.
 
 The app compiles against SDK 36 and targets SDK 35, with a minimum SDK of 26. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Release builds
+
+Published APKs are release builds signed with the project's release key. Android only installs an update over an existing app when both are signed with the same key, so the keystore must be kept and backed up for as long as the app is maintained.
+
+To sign a release build, create `keystore.properties` in the project root. The file is ignored by Git and must never be committed, and the keystore itself should live outside the repository:
+
+```properties
+storeFile=C:/path/to/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Then build and check the signature:
+
+```sh
+./gradlew :app:assembleRelease
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+Without `keystore.properties`, `:app:assembleRelease` produces `app-release-unsigned.apk`, which cannot be installed until it is signed. Code shrinking is disabled for release builds.
+
+To cut a release: update `versionCode` and `versionName` in `app/build.gradle.kts`, move the Unreleased entries in `CHANGELOG.md` under the new version, run the tests, lint, and release build, then tag the commit and attach the signed APK to the GitHub release.
 
 ## Tests
 

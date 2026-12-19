@@ -1,11 +1,18 @@
 import com.google.protobuf.gradle.*
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.protobuf")
 }
+
+// Release signing is configured only where keystore.properties exists. The file
+// and the keystore it names are never committed, so CI and fresh checkouts can
+// still build and test the debug variant.
+val keystoreFile = rootProject.file("keystore.properties")
+val keystore = Properties().apply { if (keystoreFile.isFile) keystoreFile.inputStream().use(::load) }
 
 android {
     namespace = "org.gridfield.app"
@@ -16,8 +23,27 @@ android {
         applicationId = "org.gridfield.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.4.1"
+    }
+
+    signingConfigs {
+        if (keystoreFile.isFile) {
+            create("release") {
+                storeFile = file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Without a keystore the release variant still assembles, unsigned.
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures { buildConfig = true }

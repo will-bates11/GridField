@@ -4,6 +4,11 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-19
+
+### Changed
+
+- Published APKs are now release builds signed with a permanent release key, and are no longer debuggable. Versions 1.3 and 1.4 were signed with debug keys, so they must be uninstalled before 1.4.1 can be installed. Later versions will install as normal updates.
 ## [1.4] - 2026-12-19
 
 ### Fixed
@@ -37,6 +42,7 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.4...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/will-bates11/GridField/compare/v1.4...v1.4.1
 [1.4]: https://github.com/will-bates11/GridField/compare/v1.3...v1.4
 [1.3]: https://github.com/will-bates11/GridField/releases/tag/v1.3
