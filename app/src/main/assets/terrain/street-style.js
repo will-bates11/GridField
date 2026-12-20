@@ -97,5 +97,6 @@
         ];
     }
 
-    window.streetDetailLayers = solid => (solid ? fills() : []).concat(labels(solid));
+    window.streetDetailLayers = solid => ({ fills: solid ? fills() : [], labels: labels(solid) });
+
 })();

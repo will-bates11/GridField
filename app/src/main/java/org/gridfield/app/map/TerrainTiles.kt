@@ -30,6 +30,9 @@ internal class TerrainTiles(context: Context) {
     private val pngs = object : LruCache<String, ByteArray>(3 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray) = value.size
     }
+    private val imageryGaps = TileGaps()
+    private val imageryFound = TileGaps()
+    private val imageryLocks = Array(16) { Any() }
     @Volatile var offline = false
 
     fun intercept(request: WebResourceRequest): WebResourceResponse {
@@ -79,8 +82,11 @@ internal class TerrainTiles(context: Context) {
                         }
                         "street-vector" -> streetTile(tile)
                         "dem" -> download("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${tile.z}/${tile.x}/${tile.y}.png")
-                        "street", "satellite", "topo" -> {
+                        "satellite" -> if (tile.z > BaseMap.SATELLITE.source.maximumZoomLevel) deepImagery(tile)
+                            else download(imageryUrl(tile))
+                        "street", "topo" -> {
                             val base = BaseMap.valueOf(layer.uppercase(java.util.Locale.ROOT))
+                            if (tile.z > base.source.maximumZoomLevel) return missing()
                             download(base.source.getTileURLString(MapTileIndex.getTileIndex(tile.z, tile.x, tile.y)))
                         }
                         else -> missing()
@@ -103,22 +109,71 @@ internal class TerrainTiles(context: Context) {
         return response("application/vnd.mapbox-vector-tile", data.inputStream())
     }
 
-    private fun download(url: String): WebResourceResponse {
-        val client = terrainClient(app)
-        fun fetch(cached: Boolean): WebResourceResponse? {
-            val request = Request.Builder().url(url)
-                .header("User-Agent", USER_AGENT)
-            if (cached) request.cacheControl(CacheControl.FORCE_CACHE)
-            return runCatching {
-                client.newCall(request.build()).execute().use { reply ->
-                    val type = reply.header("Content-Type")?.substringBefore(';')
-                    if (!reply.isSuccessful || type !in listOf("image/png", "image/jpeg", "image/webp")) return@use null
-                    val bytes = reply.body.byteStream().readBounded(2 * 1024 * 1024)
-                    response(requireNotNull(type), bytes.inputStream())
+    private fun imageryUrl(tile: Tile) =
+        BaseMap.SATELLITE.source.getTileURLString(MapTileIndex.getTileIndex(tile.z, tile.x, tile.y))
+
+    /**
+     * Imagery past the standard pyramid exists only in some places. The service
+     * is asked to answer 404 instead of a placeholder picture where it has none,
+     * and the map then keeps the deepest level that does exist.
+     */
+    private fun deepImagery(tile: Tile): WebResourceResponse {
+        val first = BaseMap.SATELLITE.source.maximumZoomLevel + 1
+        // Settle the shallowest levels first: one answer there covers every tile below it.
+        for (z in first..tile.z) {
+            val shift = tile.z - z
+            val step = Tile(z, tile.x shr shift, tile.y shr shift)
+            if (imageryGaps.covers(step.z, step.x, step.y, first)) return missing()
+            if (z < tile.z && imageryFound.covers(step.z, step.x, step.y, step.z)) continue
+            val result = synchronized(imageryLocks[(step.x * 31 + step.y) and 15]) {
+                if (imageryGaps.covers(step.z, step.x, step.y, first)) Fetched.Absent
+                else load("${imageryUrl(step)}?blankTile=false")
+            }
+            when (result) {
+                is Fetched.Data -> {
+                    imageryFound.mark(step.z, step.x, step.y)
+                    if (z == tile.z) return response(result.type, result.bytes.inputStream())
                 }
-            }.getOrNull()
+                Fetched.Absent -> {
+                    imageryGaps.mark(step.z, step.x, step.y)
+                    return missing()
+                }
+                Fetched.Failed -> return missing()
+            }
         }
-        return if (offline) fetch(true) ?: missing() else fetch(false) ?: fetch(true) ?: missing()
+        return missing()
+    }
+
+    private fun download(url: String): WebResourceResponse {
+        val result = load(url) as? Fetched.Data ?: return missing()
+        return response(result.type, result.bytes.inputStream())
+    }
+
+    private fun load(url: String): Fetched {
+        if (offline) return request(url, true)
+        val live = request(url, false)
+        return if (live == Fetched.Failed) request(url, true) else live
+    }
+
+    private fun request(url: String, cached: Boolean): Fetched {
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT)
+        if (cached) request.cacheControl(CacheControl.FORCE_CACHE)
+        return runCatching {
+            terrainClient(app).newCall(request.build()).execute().use { reply ->
+                val type = reply.header("Content-Type")?.substringBefore(';')
+                when {
+                    reply.code == 404 -> Fetched.Absent
+                    !reply.isSuccessful || type !in IMAGE_TYPES -> Fetched.Failed
+                    else -> Fetched.Data(requireNotNull(type), reply.body.byteStream().readBounded(2 * 1024 * 1024))
+                }
+            }
+        }.getOrDefault(Fetched.Failed)
+    }
+
+    private sealed interface Fetched {
+        class Data(val type: String, val bytes: ByteArray) : Fetched
+        data object Absent : Fetched
+        data object Failed : Fetched
     }
 
     private fun png(key: String, render: () -> Bitmap?): WebResourceResponse {
@@ -157,6 +212,8 @@ internal class TerrainTiles(context: Context) {
         const val START = "https://$HOST/terrain/index.html"
         private val SAFE_SEGMENT = Regex("[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)?")
         private val SAMPLE_TYPES = setOf("imagery", "dem")
+        private val IMAGE_TYPES = setOf("image/png", "image/jpeg", "image/webp")
+
         private val STATIC_FILES = setOf("index.html", "maplibre-gl.js", "maplibre-gl.css", "terrain.css", "terrain.js", "street-style.js")
         private val streetCoverage: VectorTile.Tile.Layer by lazy {
             VectorTile.Tile.Layer.newBuilder().setName("gridfield_coverage").setVersion(2).setExtent(4096)

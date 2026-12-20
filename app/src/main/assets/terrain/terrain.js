@@ -25,8 +25,11 @@
             : local('tiles/' + settings.base + '/{z}/{x}/{y}.tile');
         const heights = settings.sample ? local('sample/dem/{z}/{x}/{y}.png')
             : local('tiles/dem/{z}/{x}/{y}.tile');
-        const mapZoom = settings.sample ? 12 : (settings.base === 'topo' ? 17 : 19);
+        // Satellite imagery continues past level 19 in some places. Where it stops, the
+        // tile request fails and the map keeps drawing the deepest level it has.
+        const mapZoom = settings.sample ? 12 : ({ topo: 17, satellite: 22 }[settings.base] || 19);
         const photo = settings.sample || settings.base === 'satellite';
+        const detail = settings.sample ? { fills: [], labels: [] } : window.streetDetailLayers(settings.base === 'street');
 
         return {
             version: 8,
@@ -73,7 +76,7 @@
                     'hillshade-accent-color': '#131e2b',
                     'hillshade-exaggeration': photo ? 0.19 : 0.27
                 }},
-                ...(settings.sample ? [] : window.streetDetailLayers(settings.base === 'street')),
+                ...detail.fills,
                 { id: 'feature-fill', type: 'fill', source: 'overlays',
                     filter: ['==', ['geometry-type'], 'Polygon'],
                     paint: { 'fill-color': colors, 'fill-opacity': 0.20, 'fill-outline-color': colors } },
@@ -86,7 +89,12 @@
                     paint: { 'raster-opacity': settings.sample ? 0.50 :
                         ['interpolate', ['linear'], ['zoom'], 13, 0.72, 15, 0.38, 20, 0.20],
                         'raster-fade-duration': 0 } },
+                // Labels stay above every layer that is draped on the terrain. A label layer
+                // between draped layers splits them into two texture passes per terrain tile,
+                // which made the map redraw several times more textures while moving.
+                ...detail.labels,
                 { id: 'feature-point', type: 'circle', source: 'overlays',
+
                     filter: ['==', ['geometry-type'], 'Point'],
                     paint: { 'circle-radius': 5, 'circle-color': colors, 'circle-stroke-width': 1.5,
                         'circle-stroke-color': '#15271c' } }
@@ -208,6 +216,7 @@
                 return;
             }
             map.getCanvas().addEventListener('webglcontextlost', () => bridge.failed());
+
             map.once('load', () => {
                 loaded = true;
                 map.on('move', () => report(false));

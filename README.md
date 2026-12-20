@@ -80,7 +80,9 @@ OpenStreetMap coverage, address mapping, and satellite image resolution vary by 
 
 - Tap **3D** on the map to switch to a perspective view at the current center and zoom. Use the **Tilt** slider or a two-finger tilt gesture. The compass resets the heading. Tap **2D** to return to the planar map at the current view.
 - The 3D view uses actual elevation tiles, with the selected basemap and NGA grid draped over the terrain. Close-up Street map views use the same street vector data and draw labels at the visible scale. MGRS search, the map-center readout, foreground GPS, waypoint editing, and configured overlays are available in both modes.
-- Tap **Explore Mount Rainier** for a bundled set of real elevation and aerial imagery tiles. The preview works without internet access. **Return to map** restores the previous 3D camera.
+- With the Satellite basemap, the 3D view uses the most detailed imagery the service offers at each location. Many towns have imagery one to three levels deeper than the standard map, which stays sharp at the closest zoom. Where no deeper imagery exists, the closest zoom levels enlarge the last available level and look soft.
+- Tap **Explore Mount Rainier** for a bundled set
+ of real elevation and aerial imagery tiles. The preview works without internet access. **Return to map** restores the previous 3D camera.
 - Away from the preview, the 3D renderer uses a separate cache for visited imagery and elevation tiles. Grid rendering, MGRS coordinates, and saved waypoints work independently of those tile downloads. The app returns to 2D if Android System WebView cannot start its WebGL renderer.
 
 The preview imagery is from [USDA and USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). Elevation tiles are from [Mapzen Terrain Tiles and source contributors](https://registry.opendata.aws/terrain-tiles/). The bundled MapLibre GL JS 5.24.0 license is in `app/src/main/assets/terrain/MAPLIBRE-LICENSE.txt`.
