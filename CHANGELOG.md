@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.9] - 2026-12-19
+
 ### Added
 
 - A user guide in `docs/USER_GUIDE.md` that covers every feature, with screenshots.
@@ -93,7 +95,9 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.9...HEAD
+[1.9]: https://github.com/will-bates11/GridField/compare/v1.8.1...v1.9
+
 [1.8.1]: https://github.com/will-bates11/GridField/compare/v1.8...v1.8.1
 
 [1.8]: https://github.com/will-bates11/GridField/compare/v1.7...v1.8
