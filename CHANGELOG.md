@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-19
+
 ### Fixed
 
 - The unit names beside a boundary no longer run over the line and its size mark when the boundary runs north to south.
@@ -136,7 +138,8 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.11...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/will-bates11/GridField/compare/v1.11...v1.11.1
 [1.11]: https://github.com/will-bates11/GridField/compare/v1.10...v1.11
 [1.10]: https://github.com/will-bates11/GridField/compare/v1.9...v1.10
 [1.9]: https://github.com/will-bates11/GridField/compare/v1.8.1...v1.9
