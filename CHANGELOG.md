@@ -4,6 +4,10 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Satellite imagery in the 3D view is sharper on dense screens. The view now picks the imagery level that matches the screen's pixels, where deeper imagery exists. It downloads more imagery tiles than before. At the closest zoom the ground nearest the camera stays soft, because no deeper imagery exists to draw there.
+
 ## [1.8.1] - 2026-12-19
 
 ### Fixed

@@ -235,6 +235,12 @@
         // tile request fails and the map keeps drawing the deepest level it has.
         const mapZoom = settings.sample ? 12 : ({ topo: 17, satellite: 22 }[settings.base] || 19);
         const photo = settings.sample || settings.base === 'satellite';
+        // MapLibre picks the tile level for a 256 px tile in layout pixels, which on a dense
+        // screen leaves photographs at about half the resolution the screen can show.
+        // Declaring the tiles smaller by the pixel ratio makes it pick the level that
+        // matches the screen. Map pictures keep their size so their lettering stays readable.
+        const imagerySize = settings.base === 'satellite' && !settings.sample
+            ? Math.round(256 / (window.devicePixelRatio || 1)) : 256;
         const detail = settings.sample ? { fills: [], labels: [] } : window.streetDetailLayers(settings.base === 'street');
 
         return {
@@ -249,7 +255,8 @@
             },
             light: { anchor: 'map', color: '#f4e5c7', intensity: 0.36, position: [1.1, 315, 42] },
             sources: {
-                base: { type: 'raster', tiles: [imagery], tileSize: 256, minzoom: settings.sample ? 5 : 0, maxzoom: mapZoom,
+                base: { type: 'raster', tiles: [imagery], tileSize: imagerySize, minzoom
+: settings.sample ? 5 : 0, maxzoom: mapZoom,
                     ...(settings.sample ? { bounds: sampleBounds } : {}) },
                 elevation: {
                     type: 'raster-dem', encoding: 'terrarium', tiles: [heights], tileSize: 256,
