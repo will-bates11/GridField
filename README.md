@@ -66,7 +66,9 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 
 Without `keystore.properties`, `:app:assembleRelease` produces `app-release-unsigned.apk`, which cannot be installed until it is signed. Code shrinking is disabled for release builds.
 
-To cut a release: update `versionCode` and `versionName` in `app/build.gradle.kts`, move the Unreleased entries in `CHANGELOG.md` under the new version, run the tests, lint, and release build, then tag the commit and attach the signed APK to the GitHub release.
+To cut a release: update `versionCode` and `versionName` in `app/build.gradle.kts`, move the Unreleased entries in `CHANGELOG.md` under the new version with its date, commit, and push a tag named for the version, such as `v1.11`. The [release workflow](.github/workflows/release.yml) then runs the tests and lint, builds and signs the APK, checks its certificate, and publishes the GitHub release with notes taken from that version's changelog section. A tag that does not match `versionName` is refused.
+
+The workflow signs with four repository secrets: `KEYSTORE_BASE64` (the keystore file, base64 encoded), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. Running it by hand from the Actions tab does everything except publish, which is a way to check the secrets.
 
 ## Tests
 
