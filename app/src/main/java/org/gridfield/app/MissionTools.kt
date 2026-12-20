@@ -46,6 +46,7 @@ import org.gridfield.app.map.SymbolDrawable
 import org.gridfield.app.symbology.Affiliation
 import org.gridfield.app.symbology.ControlMeasures
 import org.gridfield.app.symbology.Echelon
+import org.gridfield.app.symbology.Mobility
 import org.gridfield.app.symbology.MeasureGeometry
 import org.gridfield.app.symbology.Sidc
 import org.gridfield.app.symbology.Status
@@ -338,6 +339,7 @@ internal class MissionTools(
         var affiliation = lastAffiliation
         var status = Status.PRESENT
         var echelon: Echelon? = null
+        var mobility: Mobility? = null
         var category = 0
         var choice = 0
         var custom: Sidc? = null
@@ -368,13 +370,20 @@ internal class MissionTools(
         val quantity = input("Quantity", existing?.quantity, 9)
         val info = input("Additional information", existing?.additionalInfo, 20)
         val unitSection = column()
+        val equipmentSection = column()
+        // Towed arrays belong to ships and submarines, which the picker does not offer them for.
+        val mobilities = Mobility.entries.filter { it.code.startsWith("M") }
 
         fun selected() = categories[category].second[choice]
-        fun isUnit() = custom?.let { !it.isTacticalGraphic } ?: selected().unit
+        fun base() = custom ?: selected().code(affiliation)
+        fun isEquipment() = base().isGroundEquipment
+        // A typed equipment code is not a unit: its positions 11 and 12 hold mobility.
+        fun isUnit() = !isEquipment() && (custom?.let { !it.isTacticalGraphic } ?: selected().unit)
         fun compose(): Sidc {
             val unit = isUnit()
-            return (custom ?: selected().code(affiliation)).with(affiliation, status, if (unit) echelon else null,
+            val sidc = base().with(affiliation, status, if (unit) echelon else null,
                 unit && headquarters.isChecked, unit && taskForce.isChecked, unit && dummy.isChecked)
+            return if (isEquipment()) sidc.withMobility(mobility) else sidc
         }
         fun labels() = SymbolLabels(designation.text.toString().trim(), higher.text.toString().trim(),
             quantity.text.toString().trim(), info.text.toString().trim())
@@ -386,6 +395,7 @@ internal class MissionTools(
             name.text = drawing.name
             code.text = sidc.code
             unitSection.visibility = if (isUnit()) View.VISIBLE else View.GONE
+            equipmentSection.visibility = if (isEquipment()) View.VISIBLE else View.GONE
             customNote.visibility = if (custom != null) View.VISIBLE else View.GONE
         }
 
@@ -432,6 +442,11 @@ internal class MissionTools(
             echelon = Echelon.entries.getOrNull(position - 1)
             update()
         }
+        val mobilityPicker = spinner(listOf("No mobility indicator") + mobilities.map { it.title }, "Mobility") {
+                position ->
+            mobility = mobilities.getOrNull(position - 1)
+            update()
+        }
         val statusPicker = spinner(Status.entries.map { it.title }, "Status") { position ->
             status = Status.entries[position]
             update()
@@ -449,6 +464,7 @@ internal class MissionTools(
             affiliation = sidc.affiliation
             status = sidc.status
             echelon = if (sidc.isTacticalGraphic) null else sidc.echelon
+            mobility = sidc.mobility?.takeIf { it in mobilities }
             headquarters.isChecked = !sidc.isTacticalGraphic && sidc.headquarters
             taskForce.isChecked = !sidc.isTacticalGraphic && sidc.taskForce
             dummy.isChecked = !sidc.isTacticalGraphic && sidc.feintDummy
@@ -469,6 +485,7 @@ internal class MissionTools(
             symbolPicker.setSelection(choice)
             statusPicker.setSelection(Status.entries.indexOf(status))
             echelonPicker.setSelection(echelon?.let { it.ordinal + 1 } ?: 0)
+            mobilityPicker.setSelection(mobility?.let { mobilities.indexOf(it) + 1 } ?: 0)
         }
 
         content.addView(label("Affiliation"))
@@ -484,6 +501,10 @@ internal class MissionTools(
         unitSection.addView(taskForce)
         unitSection.addView(dummy)
         content.addView(unitSection)
+        equipmentSection.addView(label("Mobility"))
+        equipmentSection.addView(mobilityPicker, LinearLayout.LayoutParams(-1, px(50)))
+        content.addView(equipmentSection)
+
         content.addView(label("Status"))
         content.addView(statusPicker, LinearLayout.LayoutParams(-1, px(50)))
         listOf(designation, higher, quantity, info).forEach {

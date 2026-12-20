@@ -175,10 +175,14 @@ Choose the symbol tool and tap the map. Then pick:
 - **Category and symbol**: ground units, ground equipment, installations, air, sea surface, subsurface, special operations, and activities. Control points such as checkpoints and contact points are in the last category.
 
 - **For units**: echelon, headquarters, task force, and feint or dummy.
-- **Status**: present, anticipated (dashed frame), damaged, or destroyed.
+- **For ground equipment**: a mobility indicator under the frame, such as wheeled, tracked, towed, or rail.
+- **Status**: present, anticipated (dashed frame), damaged (slash), or destroyed (cross). Fully capable adds a green bar under the frame and full to capacity adds a blue one.
 - **Text around the frame**: designation, higher formation, quantity, and additional information.
 
 Any 15 character MIL-STD-2525C symbol code can be typed directly with **Enter a symbol code**.
+
+Most control points are a pointed box holding their abbreviation, with the designation beside it. A contact point holds its number inside the box, a decision point is a star holding its number, and a coordination point is a crossed circle.
+
 
 ### Lines, arrows, and areas
 

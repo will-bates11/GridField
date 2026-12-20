@@ -4,6 +4,16 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Mobility indicators for ground equipment symbols, chosen in the symbol dialog: wheeled, cross country, tracked, wheeled and tracked, towed, rail, over snow, sled, pack animals, barge, and amphibious. Towed sonar array codes typed by hand are drawn too.
+- The fully capable and full to capacity statuses now show a green or blue bar under the frame.
+
+### Changed
+
+- Joker and faker symbols use the friendly frame filled red, as the standard draws them, in place of the hostile frame.
+- A contact point shows its number inside the box, a decision point is a star holding its number, and a coordination point is a crossed circle. Existing diagrams pick up the new shapes.
+
 ## [1.9] - 2026-12-19
 
 ### Added

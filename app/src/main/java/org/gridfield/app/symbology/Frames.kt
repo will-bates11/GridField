@@ -21,9 +21,14 @@ class Frame(
     val topLeft: Pair<Float, Float>,
     val topRight: Pair<Float, Float>,
     val bottomRight: Pair<Float, Float>,
-    val bottomLeft: Pair<Float, Float>
+    val bottomLeft: Pair<Float, Float>,
+    /** The identity whose color fills the frame, which differs from the shape for joker and faker. */
+    val fillIdentity: Identity = identity
 ) {
-    val fill: Int get() = FILL.getValue(identity)
+    val fill: Int get() = FILL.getValue(fillIdentity)
+
+    private fun filledAs(other: Identity) =
+        Frame(shape, identity, outline, area, box, topLeft, topRight, bottomRight, bottomLeft, other)
 
     /** The frame's horizontal extent at height [y]. */
     fun chord(y: Float): Pair<Float, Float> = when (shape) {
@@ -50,9 +55,17 @@ class Frame(
         )
 
         fun of(sidc: Sidc): Frame {
-            val identity = sidc.affiliation.identity
+            // Joker and faker are friendly tracks acting as hostile for an exercise.
+            // The standard draws them in the friendly frame with the hostile color.
+            val disguised = sidc.affiliation == Affiliation.JOKER || sidc.affiliation == Affiliation.FAKER
+            val identity = if (disguised) Identity.FRIEND else sidc.affiliation.identity
+            return shaped(sidc, identity).let { if (disguised) it.filledAs(Identity.HOSTILE) else it }
+        }
+
+        private fun shaped(sidc: Sidc, identity: Identity): Frame {
             val dimension = if (sidc.isWarfighting) sidc.dimension else Dimension.GROUND
             return when (dimension) {
+
                 Dimension.AIR, Dimension.SPACE -> openBottom(identity)
                 Dimension.SUBSURFACE -> openTop(identity)
                 Dimension.SEA_SURFACE -> closed(identity, round = true)

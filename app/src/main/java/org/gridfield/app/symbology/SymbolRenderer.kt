@@ -14,17 +14,17 @@ data class SymbolLabels(
 
 /**
  * Turns a symbol code into vector elements: frame, fill, function icon, and
- * the modifiers for size, headquarters, task force, feint or dummy, status,
- * and text fields.
- *
- * TODO(#11): mobility and towed array modifiers are not drawn, and the fully
- * capable and full to capacity statuses draw the same as present. Joker and
- * faker use the hostile frame with a letter.
+ * the modifiers for size, headquarters, task force, feint or dummy, mobility,
+ * status, and text fields.
  */
 object SymbolRenderer {
 
     private const val BLACK = SymbolDrawing.BLACK
     private const val LABEL_SIZE = 28f
+    private const val CAPABLE = 0xFF00C000.toInt()
+    private const val AT_CAPACITY = 0xFF4060FF.toInt()
+    private val NUMBERED_INSIDE = setOf("GGPPC--", "GGPPD--")
+
 
     fun render(sidc: Sidc, labels: SymbolLabels = SymbolLabels()): SymbolDrawing {
         if (sidc.isTacticalGraphic) {
@@ -95,6 +95,23 @@ object SymbolRenderer {
             else -> Unit
         }
 
+        var below = box.bottom
+        sidc.mobility?.let { mobility ->
+            elements += mobilityMarks(mobility, below + 8f)
+            below += 32f
+        }
+        // Fully capable and full to capacity have no mark of their own. The standard's
+        // alternative display for condition is a colored bar under the frame.
+        val condition = when (sidc.status) {
+            Status.FULLY_CAPABLE -> CAPABLE
+            Status.FULL_TO_CAPACITY -> AT_CAPACITY
+            else -> null
+        }
+        condition?.let {
+            elements += Element.Shape(path { rect(box.left, below + 6f, box.right, below + 18f) },
+                fill = it, stroke = BLACK, strokeWidth = 2f)
+        }
+
         // Exercise tracks carry a letter beside the frame: J and K for joker
         // and faker, X for the other exercise identities.
         val marker = when (sidc.affiliation) {
@@ -132,10 +149,10 @@ object SymbolRenderer {
     }
 
     /**
-     * Control points share one marker: a box holding the abbreviation, with a
-     * tip that sits on the location. A point target is the standard's cross.
-     * TODO(#11): draw each control point with its own shape from the standard.
-
+     * Most control points are a box holding the abbreviation, with a tip that
+     * sits on the location. A contact point is the same box holding its number.
+     * A coordination point is a crossed circle, a decision point is a star
+     * holding its number, and a point target is a cross.
      */
     private fun controlPoint(sidc: Sidc, measure: ControlMeasure?, labels: SymbolLabels): SymbolDrawing {
         val color = ControlMeasures.color(sidc.affiliation.identity)
@@ -149,6 +166,34 @@ object SymbolRenderer {
             }, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
             frame = Bounds(60f, 60f, 140f, 140f)
             anchorY = 100f
+        } else if (measure?.key == "GGPPO--") {
+            val ring = path { circle(100f, 100f, 42f) }
+            elements += Element.Shape(ring, fill = SymbolDrawing.WHITE)
+            elements += Element.Shape(ring, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
+            elements += Element.Shape(path {
+                move(70.3f, 70.3f); line(129.7f, 129.7f)
+                move(129.7f, 70.3f); line(70.3f, 129.7f)
+            }, stroke = color, strokeWidth = 5f)
+            frame = Bounds(58f, 58f, 142f, 142f)
+            anchorY = 100f
+        } else if (measure?.key == "GGPPD--") {
+            val star = path {
+                // Five points on a 60 unit circle, joined through an inner ring of 26.
+                polyline(100f, 40f, 115.3f, 79f, 157.1f, 81.5f, 124.7f, 108f, 135.3f, 148.5f,
+                    100f, 126f, 64.7f, 148.5f, 75.3f, 108f, 42.9f, 81.5f, 84.7f, 79f).close()
+            }
+            elements += Element.Shape(star, fill = SymbolDrawing.WHITE)
+            elements += Element.Shape(star, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
+            inside(labels.designation, 110f)?.let { elements += it.copy(color = color) }
+            frame = Bounds(42f, 40f, 158f, 149f)
+            anchorY = 100f
+        } else if (measure?.key == "GGPPC--") {
+            val outline = path { polyline(55f, 40f, 145f, 40f, 145f, 105f, 100f, 160f, 55f, 105f).close() }
+            elements += Element.Shape(outline, fill = SymbolDrawing.WHITE)
+            elements += Element.Shape(outline, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
+            inside(labels.designation, 86f)?.let { elements += it.copy(color = color) }
+            frame = Bounds(55f, 40f, 145f, 160f)
+            anchorY = 160f
         } else {
             val outline = path { polyline(55f, 40f, 145f, 40f, 145f, 105f, 100f, 160f, 55f, 105f).close() }
             elements += Element.Shape(outline, fill = SymbolDrawing.WHITE)
@@ -159,11 +204,89 @@ object SymbolRenderer {
             frame = Bounds(55f, 40f, 145f, 160f)
             anchorY = 160f
         }
-        if (labels.designation.isNotBlank()) {
+        if (labels.designation.isNotBlank() && measure?.key !in NUMBERED_INSIDE) {
             elements += Element.Label(labels.designation.trim(), frame.right + 8f, 82f, LABEL_SIZE, TextAnchor.START)
         }
         return SymbolDrawing(elements, checkNotNull(SymbolDrawing.boundsOf(elements)), 100f, anchorY, frame,
             recognized = measure != null, name = measure?.name ?: "Unlisted control point")
+    }
+
+    /** A point's number or name, sized to stay inside its marker. */
+    private fun inside(text: String, baseline: Float): Element.Label? {
+        val value = text.trim().take(4)
+        if (value.isEmpty()) return null
+        return Element.Label(value, 100f, baseline, if (value.length <= 2) 34f else 20f)
+    }
+
+    /** Mobility marks sit under the frame with their top at [top]. */
+    private fun mobilityMarks(mobility: Mobility, top: Float): List<Element> {
+        val left = 55f
+        val right = 145f
+        val out = mutableListOf<Element>()
+        fun stroke(block: PathBuilder.() -> Unit) { out += Element.Shape(path(block), stroke = BLACK) }
+        fun wheel(x: Float, y: Float = top + 10f, r: Float = 7f) = stroke { circle(x, y, r) }
+        fun track(from: Float) = stroke {
+            move(from + 8f, top); line(right - 8f, top)
+            cubic(right + 3f, top, right + 3f, top + 16f, right - 8f, top + 16f)
+            line(from + 8f, top + 16f)
+            cubic(from - 3f, top + 16f, from - 3f, top, from + 8f, top)
+            close()
+        }
+        fun runner(curlLeft: Boolean, curlRight: Boolean) = stroke {
+            val base = top + 14f
+            if (curlLeft) { move(left, top); cubic(left, base, left + 4f, base, left + 14f, base) } else move(left, base)
+            if (curlRight) { line(right - 14f, base); cubic(right - 4f, base, right, base, right, top) } else line(right, base)
+        }
+        fun box(x: Float) = stroke { rect(x - 6f, top + 2f, x + 6f, top + 14f) }
+        when (mobility) {
+            Mobility.WHEELED -> {
+                stroke { move(left, top); line(right, top) }
+                wheel(left + 9f); wheel(right - 9f)
+            }
+            Mobility.CROSS_COUNTRY -> {
+                stroke { move(left, top); line(right, top) }
+                wheel(left + 9f); wheel(100f); wheel(right - 9f)
+            }
+            Mobility.TRACKED -> track(left)
+            Mobility.WHEELED_AND_TRACKED -> {
+                wheel(left + 8f, top + 8f, 8f)
+                track(left + 24f)
+            }
+            Mobility.TOWED -> {
+                stroke { move(left + 14f, top + 8f); line(right - 14f, top + 8f) }
+                wheel(left + 7f, top + 8f); wheel(right - 7f, top + 8f)
+            }
+            Mobility.RAIL -> {
+                stroke { move(left, top); line(right, top) }
+                listOf(left + 8f, left + 24f, right - 24f, right - 8f).forEach { wheel(it) }
+            }
+            Mobility.OVER_SNOW -> runner(curlLeft = true, curlRight = false)
+            Mobility.SLED -> runner(curlLeft = true, curlRight = true)
+            Mobility.PACK_ANIMALS -> stroke {
+                polyline(left + 15f, top + 18f, left + 30f, top, 100f, top + 18f, right - 30f, top, right - 15f, top + 18f)
+            }
+            Mobility.BARGE -> stroke {
+                move(left, top); cubic(left + 15f, top + 22f, right - 15f, top + 22f, right, top)
+            }
+            Mobility.AMPHIBIOUS -> stroke {
+                val step = (right - left) / 6f
+                move(left, top + 8f)
+                repeat(6) { index ->
+                    val x = left + index * step
+                    val bend = if (index % 2 == 0) top - 4f else top + 20f
+                    cubic(x + step * 0.25f, bend, x + step * 0.75f, bend, x + step, top + 8f)
+                }
+            }
+            Mobility.TOWED_ARRAY_SHORT -> {
+                stroke { move(left + 12f, top + 8f); line(right - 12f, top + 8f) }
+                box(left + 6f); box(right - 6f)
+            }
+            Mobility.TOWED_ARRAY_LONG -> {
+                stroke { move(left + 12f, top + 8f); line(right - 12f, top + 8f) }
+                listOf(left + 6f, left + 34f, right - 34f, right - 6f).forEach { box(it) }
+            }
+        }
+        return out
     }
 
     private fun taskForceHalfWidth(echelon: Echelon?) = maxOf(45f, (echelonWidth(echelon) / 2f) + 10f)

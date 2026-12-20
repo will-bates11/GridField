@@ -89,7 +89,27 @@ class SidcTest {
     }
 
     @Test
+    fun readsAndWritesMobility() {
+        val tank = Sidc.parse("SFGPEVAT--")
+        assertNull(tank.mobility)
+        assertTrue(tank.isGroundEquipment)
+        assertFalse(Sidc.parse("SFGPUCI---").isGroundEquipment)
+        val tracked = tank.withMobility(Mobility.TRACKED)
+        assertEquals("SFGPEVAT--MQ---", tracked.code)
+        assertEquals(Mobility.TRACKED, tracked.mobility)
+        assertNull(tracked.echelon)
+        // Affiliation and status changes leave the mobility in place.
+        assertEquals("SHGDEVAT--MQ---", tracked.with(affiliation = Affiliation.HOSTILE, status = Status.DAMAGED).code)
+        assertEquals("SFGPEVAT-------", tracked.withMobility(null).code)
+        assertEquals(Mobility.TOWED_ARRAY_LONG, Sidc.parse("SFSPCLDD--NL").mobility)
+        // Clearing mobility on a unit keeps its size.
+        assertEquals("SFGPUCI----D---", Sidc.parse("SFGPUCI----D---").withMobility(null).code)
+        assertEquals(Mobility.entries.size, Mobility.entries.map { it.code }.toSet().size)
+    }
+
+    @Test
     fun buildsCodesFromTheirParts() {
+
         assertEquals("SNAPMFF--------", Sidc.of('S', Affiliation.NEUTRAL, 'A', Status.PRESENT, "MFF").code)
         assertEquals("GFGAGLP--------", Sidc.of('G', Affiliation.FRIEND, 'G', Status.ANTICIPATED, "GLP").code)
     }

@@ -163,6 +163,48 @@ class SymbolRendererTest {
     }
 
     @Test
+    fun jokerAndFakerUseTheFriendlyFrameFilledRed() {
+        listOf("SJGPUCI---", "SKGPUCI---").forEach { code ->
+            assertEquals(FrameShape.RECTANGLE, Frame.of(Sidc.parse(code)).shape)
+            assertEquals(0xFFFF8080.toInt(), render(code).shapes().first().fill)
+        }
+        assertEquals(FrameShape.OPEN_BOTTOM, Frame.of(Sidc.parse("SJAPMFF---")).shape)
+        assertEquals(FrameShape.CIRCLE, Frame.of(Sidc.parse("SKSPCLDD--")).shape)
+    }
+
+    @Test
+    fun mobilityMarksSitUnderTheFrame() {
+        val plain = render("SFGPEVAT--")
+        Mobility.entries.forEach { mobility ->
+            val drawn = render(Sidc.parse("SFGPEVAT--").withMobility(mobility).code)
+            assertTrue(mobility.title, drawn.elements.size > plain.elements.size)
+            assertTrue(mobility.title, drawn.bounds.bottom > plain.bounds.bottom)
+            assertEquals(plain.bounds.top, drawn.bounds.top, 0f)
+            assertTrue(mobility.title, drawn.bounds.left >= plain.bounds.left - 4f)
+            assertEquals(plain.anchorY, drawn.anchorY, 0f)
+        }
+        // Wheeled: an axle and two wheels. Cross country adds a third wheel.
+        assertEquals(plain.elements.size + 3, render("SFGPEVAT--MO").elements.size)
+        assertEquals(plain.elements.size + 4, render("SFGPEVAT--MP").elements.size)
+        assertEquals(plain.elements.size + 1, render("SFGPEVAT--MQ").elements.size)
+    }
+
+    @Test
+    fun fullyCapableAndFullToCapacityAddAConditionBar() {
+        val plain = render("SFGPUCA---")
+        val capable = render("SFGCUCA---")
+        val full = render("SFGFUCA---")
+        assertEquals(plain.elements.size + 1, capable.elements.size)
+        assertEquals(0xFF00C000.toInt(), (capable.elements.last() as Element.Shape).fill)
+        assertEquals(0xFF4060FF.toInt(), (full.elements.last() as Element.Shape).fill)
+        assertTrue(capable.bounds.bottom > plain.bounds.bottom)
+        // The bar clears a mobility mark instead of overlapping it.
+        val bar = SymbolDrawing.boundsOf(render("SFGCEVAT--MQ").elements.last())!!
+        val track = SymbolDrawing.boundsOf(render("SFGPEVAT--MQ").elements.last())!!
+        assertTrue(bar.top > track.bottom)
+    }
+
+    @Test
     fun exerciseIdentitiesAreMarked() {
         assertEquals(listOf("X"), render("SDGPU-----").labels().map { it.text })
         assertEquals(listOf("J"), render("SJGPU-----").labels().map { it.text })
@@ -222,6 +264,29 @@ class SymbolRendererTest {
         assertEquals(100f, render("GHFPPTS---").anchorY, 0f)
         assertThrows(IllegalArgumentException::class.java) { render("GFGPGLP---") }
     }
+
+    @Test
+    fun contactCoordinationAndDecisionPointsHaveTheirOwnShapes() {
+        val contact = render("GFGPGPPC--", SymbolLabels(designation = "12"))
+        assertEquals(listOf("12"), contact.labels().map { it.text })
+        assertEquals(100f, contact.labels().single().x, 0f)
+        assertEquals(160f, contact.anchorY, 0f)
+        assertTrue(render("GFGPGPPC--").labels().isEmpty())
+
+        val coordination = render("GFGPGPPO--", SymbolLabels(designation = "3"))
+        assertEquals(100f, coordination.anchorY, 0f)
+        // The number stays beside a crossed circle, where there is no room inside.
+        assertTrue(coordination.labels().single().x > coordination.frame.right)
+        assertEquals(4, coordination.shapes().last().ops.size)
+
+        val decision = render("GFGPGPPD--", SymbolLabels(designation = "4"))
+        assertEquals(100f, decision.anchorY, 0f)
+        assertEquals(100f, decision.labels().single().x, 0f)
+        assertEquals(11, decision.outline().ops.size)
+        // A long name is cut to what fits inside the marker.
+        assertEquals("ALPH", render("GFGPGPPD--", SymbolLabels(designation = "ALPHA")).labels().single().text)
+    }
+
 
     @Test
     fun controlMeasuresResolveFromTheirCodes() {

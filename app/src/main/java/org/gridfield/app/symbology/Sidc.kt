@@ -25,6 +25,23 @@ enum class Status(val code: Char, val title: String) {
     FULL_TO_CAPACITY('F', "Present, full to capacity")
 }
 
+/** How equipment moves, from positions 11 and 12 of the symbol code. */
+enum class Mobility(val code: String, val title: String) {
+    WHEELED("MO", "Wheeled, limited cross country"),
+    CROSS_COUNTRY("MP", "Wheeled, cross country"),
+    TRACKED("MQ", "Tracked"),
+    WHEELED_AND_TRACKED("MR", "Wheeled and tracked"),
+    TOWED("MS", "Towed"),
+    RAIL("MT", "Rail"),
+    OVER_SNOW("MU", "Over snow"),
+    SLED("MV", "Sled"),
+    PACK_ANIMALS("MW", "Pack animals"),
+    BARGE("MX", "Barge"),
+    AMPHIBIOUS("MY", "Amphibious"),
+    TOWED_ARRAY_SHORT("NS", "Towed array, short"),
+    TOWED_ARRAY_LONG("NL", "Towed array, long")
+}
+
 /** Unit size, from position 12 of the symbol code. */
 enum class Echelon(val code: Char, val title: String) {
     TEAM('A', "Team or crew"),
@@ -98,7 +115,22 @@ class Sidc private constructor(val code: String) {
     val feintDummy get() = modifier in "CDFG"
     val installation get() = modifier == 'H' || (isWarfighting && dimension == Dimension.GROUND && function[0] == 'I')
 
+    val mobility: Mobility? get() = code.substring(10, 12).let { pair -> Mobility.entries.firstOrNull { it.code == pair } }
+
+    /** Ground equipment is the part of the standard that takes a mobility indicator. */
+    val isGroundEquipment get() = isWarfighting && dimension == Dimension.GROUND && function[0] == 'E'
+
     val anticipated get() = status == Status.ANTICIPATED
+
+    /** Mobility shares positions 11 and 12 with the unit modifiers, so setting one clears the other. */
+    fun withMobility(mobility: Mobility?): Sidc {
+        if (mobility == null && modifier !in "MN") return this
+        val chars = code.toCharArray()
+        chars[10] = mobility?.code?.get(0) ?: '-'
+        chars[11] = mobility?.code?.get(1) ?: '-'
+        return Sidc(String(chars))
+    }
+
 
     fun with(
         affiliation: Affiliation = this.affiliation,
