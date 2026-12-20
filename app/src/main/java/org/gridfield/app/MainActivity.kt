@@ -680,7 +680,9 @@ class MainActivity : ComponentActivity() {
             configure(TerrainSettings(state.settings.basemap, state.settings.grid,
                 state.settings.cacheOnly || !state.online, beforeSample != null))
             showFeatures(visibleFeatures)
-            showMarkers(if (state.settings.waypointsVisible) state.waypoints else emptyList(),
+            showMissions(state.missions)
+            showMarkers(
+if (state.settings.waypointsVisible) state.waypoints else emptyList(),
                 fixOverlay.location?.point, fixOverlay.destination)
         }
     }

@@ -68,3 +68,5 @@ html, body, #map { width: 100%; height: 100%; margin: 0; overflow: hidden; touch
     background: #d9efa6;
     border-radius: 50%;
 }
+.terrain-symbol { width: 0; height: 0; pointer-events: none; }
+.terrain-symbol img { position: absolute; max-width: none; filter: drop-shadow(0 1px 3px #0b201b99); }

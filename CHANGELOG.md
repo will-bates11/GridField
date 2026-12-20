@@ -4,6 +4,10 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Mission diagrams are shown in the 3D view. Lines, arrows, areas, and front line marks are draped on the terrain, and symbols and captions stand upright. Editing stays on the 2D map.
+
 ## [1.7] - 2026-12-19
 
 ### Changed

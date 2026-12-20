@@ -13,12 +13,219 @@
         ...Object.entries(styleColors).flat(), '#e2f3da'];
     let map, config, fixMarker, anchorMarker, summitMarker, loaded = false;
     let lastReport = 0;
-    let scene = { features: empty, waypoints: [], fix: null, anchor: null };
+    let scene = { features: empty, waypoints: [], fix: null, anchor: null, missions: null };
     const markers = new Map();
+    let missionMarkers = [];
+    let missionZoom = null;
+    let missionFrame = 0;
+
+
 
     const directory = new URL('.', window.location.href).href;
     const local = path => directory + path;
     const coordinate = point => [point.longitude, point.latitude];
+
+    const missionColor = ['get', 'color'];
+    const missionRole = (role, ...more) => ['all', ['==', ['get', 'role'], role], ...more];
+    const missionText = (id, role, layout) => ({ id, type: 'symbol', source: 'missions', filter: missionRole(role),
+        layout: { 'text-field': ['get', 'text'], 'text-font': ['sans-serif'], 'text-size': ['get', 'size'],
+            'text-allow-overlap': true, 'text-ignore-placement': true, ...layout },
+        paint: { 'text-color': missionColor, 'text-halo-color': '#fffffff2', 'text-halo-width': 1.8 } });
+    // Everything except the captions is draped on the terrain, next to the other draped layers.
+    const missionShapes = [
+        { id: 'mission-fill', type: 'fill', source: 'missions', filter: missionRole('fill'),
+            paint: { 'fill-color': missionColor, 'fill-opacity': 0.15 } },
+        { id: 'mission-casing', type: 'line', source: 'missions', filter: missionRole('line', ['get', 'casing']),
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#fffffff2', 'line-width': ['+', ['get', 'width'], 2.5] } },
+        { id: 'mission-line', type: 'line', source: 'missions', filter: missionRole('line', ['!', ['get', 'dashed']]),
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': missionColor, 'line-width': ['get', 'width'] } },
+        { id: 'mission-dash', type: 'line', source: 'missions',
+            filter: missionRole('line', ['get', 'dashed'], ['<', ['get', 'width'], 10]),
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': missionColor, 'line-width': ['get', 'width'], 'line-dasharray': [3, 2] } },
+        { id: 'mission-dash-wide', type: 'line', source: 'missions',
+            filter: missionRole('line', ['get', 'dashed'], ['>=', ['get', 'width'], 10]),
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': missionColor, 'line-width': ['get', 'width'], 'line-dasharray': [0.55, 0.35] } },
+        { id: 'mission-inner', type: 'line', source: 'missions', filter: missionRole('inner'),
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#fffffff2', 'line-width': 11 } },
+        { id: 'mission-head', type: 'fill', source: 'missions', filter: missionRole('head'),
+            paint: { 'fill-color': missionColor } },
+        { id: 'mission-outline', type: 'line', source: 'missions', filter: missionRole('outline'),
+            layout: { 'line-join': 'round' }, paint: { 'line-color': missionColor, 'line-width': 3 } }
+    ];
+    const missionCaptions = [
+        missionText('mission-caption', 'caption', {}),
+        missionText('mission-caption-raised', 'raised', { 'text-anchor': 'bottom', 'text-offset': [0, -0.45] })
+    ];
+
+    /**
+     * Mission graphics keep a fixed size on screen: line widths, arrowheads and the
+     * marks along a front line. Their outlines are worked out in screen pixels at the
+     * given zoom and turned back into map coordinates, so they can be draped.
+     */
+    function missionFeatures(graphics, zoom, visible) {
+        const world = 512 * Math.pow(2, zoom);
+        const toPixels = point => {
+            const spot = maplibregl.MercatorCoordinate.fromLngLat(point);
+            return [spot.x * world, spot.y * world];
+        };
+        const toLngLat = point => {
+            const spot = new maplibregl.MercatorCoordinate(point[0] / world, point[1] / world, 0).toLngLat();
+            return [spot.lng, spot.lat];
+        };
+        const features = [];
+        const add = (type, coordinates, properties) =>
+            features.push({ type: 'Feature', properties, geometry: { type, coordinates } });
+        const path = (role, pixels, properties) => add('LineString', pixels.map(toLngLat), { role, ...properties });
+        const line = (pixels, color, width, dashed, casing) => path('line', pixels, { color, width, dashed, casing });
+        const caption = (role, at, item, size = 13.5) =>
+            add('Point', toLngLat(at), { role, color: item.color, text: item.caption, size });
+        const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+        for (const item of graphics) {
+            const pixels = item.points.map(toPixels);
+            const first = pixels[0];
+            const last = pixels[pixels.length - 1];
+            if (item.kind === 'text') {
+                caption('caption', first, item, 15.5);
+            } else if (item.kind === 'area') {
+                const ring = pixels.concat([first]);
+                add('Polygon', [ring.map(toLngLat)], { role: 'fill', color: item.color });
+                line(ring, item.color, 3, item.dashed, true);
+                if (item.caption) {
+                    caption('caption', [0, 1].map(axis => pixels.reduce((sum, p) => sum + p[axis], 0) / pixels.length), item);
+                }
+            } else if (item.kind === 'line') {
+                line(pixels, item.color, 3, item.dashed, true);
+                if (item.style === 'front') frontMarks(pixels, visible(world), marks => line(marks, item.color, 2.5, false, false));
+                if (item.caption) {
+                    caption('raised', first, item);
+                    if (distance(first, last) > 140) caption('raised', last, item);
+                }
+            } else if (item.kind === 'arrow') {
+                let before;
+                for (let i = pixels.length - 2; i >= 0 && !before; i--) if (distance(pixels[i], last) > 1) before = pixels[i];
+                if (!before) continue;
+                const angle = Math.atan2(last[1] - before[1], last[0] - before[0]);
+                const cos = Math.cos(angle);
+                const sin = Math.sin(angle);
+                const wide = item.style === 'wide';
+                const length = wide ? 30 : 17;
+                const half = wide ? 19 : 8.5;
+                const head = at => {
+                    const back = [at[0] - cos * length, at[1] - sin * length];
+                    return [at, [back[0] - sin * half, back[1] + cos * half], [back[0] + sin * half, back[1] - cos * half], at];
+                };
+                const fillHead = (at, color) => add('Polygon', [head(at).map(toLngLat)], { role: 'head', color });
+                // The shaft stops at the base of the head so the tip stays sharp.
+                const end = distance(last, before) > length ? [last[0] - cos * length * 0.85, last[1] - sin * length * 0.85] : last;
+                const shaft = pixels.slice(0, -1).concat([end]);
+                if (wide) {
+                    line(shaft, item.color, 17, item.dashed, false);
+                    path('inner', shaft, {});
+                    fillHead(last, '#ffffff');
+                    path('outline', head(last), { color: item.color });
+                } else {
+                    line(shaft, item.color, 3, item.dashed, true);
+                    fillHead(last, item.color);
+                    if (item.style === 'main') fillHead([last[0] - cos * 10, last[1] - sin * 10], item.color);
+                }
+                if (item.caption) caption('raised', pixels[Math.floor((pixels.length - 1) / 2)], item);
+            }
+        }
+        return { type: 'FeatureCollection', features };
+    }
+
+    /** The half circles along a front line, limited to the part of the line that is in view. */
+    function frontMarks(pixels, box, draw) {
+        const radius = 7;
+        let next = radius;
+        let walked = 0;
+        let budget = 300000;
+        for (let i = 1; i < pixels.length; i++) {
+            const a = pixels[i - 1];
+            const b = pixels[i];
+            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (length === 0) continue;
+            const cos = (b[0] - a[0]) / length;
+            const sin = (b[1] - a[1]) / length;
+            for (; next < walked + length && budget > 0; next += radius * 2, budget--) {
+                const x = a[0] + cos * (next - walked);
+                const y = a[1] + sin * (next - walked);
+                if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+                const arc = [];
+                for (let step = 0; step <= 8; step++) {
+                    const turn = Math.PI + Math.PI * step / 8;
+                    const dx = radius * Math.cos(turn);
+                    const dy = radius * Math.sin(turn);
+                    arc.push([x + dx * cos - dy * sin, y + dx * sin + dy * cos]);
+                }
+                draw(arc);
+            }
+            walked += length;
+        }
+    }
+
+    function drawMissions() {
+        missionFrame = 0;
+        if (!loaded) return;
+        const source = map.getSource('missions');
+        if (!source) return;
+        const zoom = map.getZoom();
+        missionZoom = zoom;
+        // Front line marks are only built for the area in view, with a margin for panning.
+        const visible = world => {
+            const bounds = map.getBounds();
+            const a = maplibregl.MercatorCoordinate.fromLngLat(bounds.getNorthWest());
+            const b = maplibregl.MercatorCoordinate.fromLngLat(bounds.getSouthEast());
+            const padX = Math.abs(b.x - a.x) * world;
+            const padY = Math.abs(b.y - a.y) * world;
+            return [Math.min(a.x, b.x) * world - padX, Math.min(a.y, b.y) * world - padY,
+                Math.max(a.x, b.x) * world + padX, Math.max(a.y, b.y) * world + padY];
+        };
+        source.setData(missionFeatures((scene.missions || {}).graphics || [], zoom, visible));
+        // Symbols shrink as the map zooms out, the same way they do on the flat map.
+        const scale = Math.min(1, Math.max(0.5, 1 - 0.16 * (14 - (zoom + 1))));
+        for (const entry of missionMarkers) {
+            const style = entry.picture.style;
+            style.width = entry.image.width * scale + 'px';
+            style.height = entry.image.height * scale + 'px';
+            style.left = -entry.image.anchorX * scale + 'px';
+            style.top = -entry.image.anchorY * scale + 'px';
+        }
+    }
+
+    function scheduleMissions() {
+        if (!missionFrame) missionFrame = requestAnimationFrame(drawMissions);
+    }
+
+    function refreshMissions() {
+        for (const entry of missionMarkers) entry.marker.remove();
+        missionMarkers = [];
+        const data = scene.missions || {};
+        const urls = {};
+        for (const symbol of data.symbols || []) {
+            const image = data.images[symbol.image];
+            if (!image) continue;
+            const node = document.createElement('div');
+            const picture = document.createElement('img');
+            node.className = 'terrain-symbol';
+            picture.alt = '';
+            picture.src = urls[symbol.image] ||
+                (urls[symbol.image] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image.svg));
+            node.append(picture);
+            // Symbols are never faded for terrain cover. The cover test takes symbols on
+            // open ground as hidden once the view is tilted, and a diagram has to stay whole.
+            missionMarkers.push({ image, picture, marker: new maplibregl.Marker({
+                element: node, opacityWhenCovered: '1', pitchAlignment: 'viewport', rotationAlignment: 'viewport'
+            }).setLngLat(symbol.at).addTo(map) });
+        }
+        drawMissions();
+    }
 
     function style(settings) {
         const imagery = settings.sample ? local('sample/imagery/{z}/{x}/{y}.jpg')
@@ -55,6 +262,7 @@
                     tileSize: 256, minzoom: 1, maxzoom: 22
                 },
                 overlays: { type: 'geojson', data: scene.features || empty },
+                missions: { type: 'geojson', data: empty },
                 ...(settings.sample ? {} : { 'street-detail': {
                     type: 'vector', tiles: [local('tiles/street-vector/{z}/{x}/{y}.tile')], maxzoom: 14
                 } })
@@ -89,15 +297,16 @@
                     paint: { 'raster-opacity': settings.sample ? 0.50 :
                         ['interpolate', ['linear'], ['zoom'], 13, 0.72, 15, 0.38, 20, 0.20],
                         'raster-fade-duration': 0 } },
+                ...missionShapes,
                 // Labels stay above every layer that is draped on the terrain. A label layer
                 // between draped layers splits them into two texture passes per terrain tile,
                 // which made the map redraw several times more textures while moving.
                 ...detail.labels,
                 { id: 'feature-point', type: 'circle', source: 'overlays',
-
                     filter: ['==', ['geometry-type'], 'Point'],
                     paint: { 'circle-radius': 5, 'circle-color': colors, 'circle-stroke-width': 1.5,
-                        'circle-stroke-color': '#15271c' } }
+                        'circle-stroke-color': '#15271c' } },
+                ...missionCaptions
             ]
         };
     }
@@ -220,8 +429,9 @@
             map.once('load', () => {
                 loaded = true;
                 map.on('move', () => report(false));
-                map.on('moveend', () => report(true));
-                map.on('style.load', () => refreshScene());
+                map.on('moveend', () => { report(true); scheduleMissions(); });
+                map.on('zoom', () => { if (Math.abs(map.getZoom() - missionZoom) > 0.08) scheduleMissions(); });
+                map.on('style.load', () => { refreshScene(); drawMissions(); });
                 installGestures();
                 map.setStyle(style(config), { diff: false });
                 bridge.ready();
@@ -265,6 +475,10 @@
             }
             report(true);
         },
-        update(newScene) { Object.assign(scene, newScene); refreshScene("features" in newScene); }
+        update(newScene) {
+            Object.assign(scene, newScene);
+            if ('missions' in newScene) { if (loaded) refreshMissions(); } else refreshScene('features' in newScene);
+        }
+
     };
 })();

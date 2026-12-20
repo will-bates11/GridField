@@ -162,7 +162,7 @@ internal class MissionTools(
         }
     }
 
-    /** The diagram tools work on the flat map only. TODO(#9): show missions in the 3D view. */
+    /** The diagram tools work on the flat map only. The 3D view shows missions without editing them. */
 
     fun setAvailable(enabled: Boolean) {
         if (available == enabled) return

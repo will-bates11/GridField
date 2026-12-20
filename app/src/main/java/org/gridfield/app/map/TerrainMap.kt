@@ -21,6 +21,7 @@ import org.gridfield.app.MapCamera
 import org.gridfield.app.data.Area
 import org.gridfield.app.data.Coordinate
 import org.gridfield.app.data.Feature
+import org.gridfield.app.data.Mission
 import org.gridfield.app.data.Shape
 import org.gridfield.app.data.Waypoint
 import org.json.JSONArray
@@ -73,6 +74,9 @@ internal class TerrainMap(
     private var features: List<Feature> = emptyList()
     private var featureKeys = emptyMap<String, Feature>()
     private var featureData: JSONObject? = null
+    private var missions: List<Mission> = emptyList()
+    private var missionBuild: Job? = null
+    private var missionData: JSONObject? = null
     private var change = 0
     private var markers = emptyList<Waypoint>()
     private var fix: Coordinate? = null
@@ -231,6 +235,17 @@ internal class TerrainMap(
         }
     }
 
+    /** Mission diagrams are shown in this view but edited on the flat map. */
+    fun showMissions(items: List<Mission>) {
+        if (missions === items) return
+        missions = items
+        missionBuild?.cancel()
+        missionBuild = scope.launch {
+            missionData = withContext(Dispatchers.Default) { MissionScene.build(items) }
+            if (ready) pushMissions()
+        }
+    }
+
     fun showMarkers(waypoints: List<Waypoint>, fix: Coordinate?, anchor: Coordinate?) {
         if (markers === waypoints && this.fix == fix && this.anchor == anchor) return
         markers = waypoints
@@ -241,6 +256,10 @@ internal class TerrainMap(
 
     private fun pushFeatures() {
         featureData?.let { evaluate("update", JSONObject().put("features", it).toString()) }
+    }
+
+    private fun pushMissions() {
+        missionData?.let { evaluate("update", JSONObject().put("missions", it).toString()) }
     }
 
     private fun pushMarkers() {
@@ -266,7 +285,9 @@ internal class TerrainMap(
                 evaluate("configure", settings.json().toString())
                 if (sampleRequested) evaluate("sample", "true") else evaluate("show", camera.json(pitch).toString())
                 pushFeatures()
+                pushMissions()
                 pushMarkers()
+
                 if (open) onReady()
             }
         }
