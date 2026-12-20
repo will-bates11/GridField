@@ -4,12 +4,12 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.7] - 2026-12-19
+
 ### Changed
 
 - The Satellite basemap loads imagery past level 19 where the imagery service has it, in both 2D and 3D, so the closest zoom levels are sharper in those places. Elsewhere the map keeps showing the deepest imagery available, as before. Both views share a record of where the deeper levels are missing, so those areas cost only a few extra requests.
-
 - The 3D view redraws far less of the terrain while the map moves. Street names are now drawn above the grid and overlays instead of beneath them.
-
 
 ## [1.6] - 2026-12-19
 
@@ -72,7 +72,9 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.6...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.7...HEAD
+[1.7]: https://github.com/will-bates11/GridField/compare/v1.6...v1.7
+
 [1.6]: https://github.com/will-bates11/GridField/compare/v1.5...v1.6
 [1.5]: https://github.com/will-bates11/GridField/compare/v1.4.1...v1.5
 [1.4.1]: https://github.com/will-bates11/GridField/compare/v1.4...v1.4.1
