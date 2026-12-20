@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.8] - 2026-12-19
+
 ### Added
 
 - Mission diagrams are shown in the 3D view. Lines, arrows, areas, and front line marks are draped on the terrain, and symbols and captions stand upright. Editing stays on the 2D map.
@@ -76,7 +78,9 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.7...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.8...HEAD
+[1.8]: https://github.com/will-bates11/GridField/compare/v1.7...v1.8
+
 [1.7]: https://github.com/will-bates11/GridField/compare/v1.6...v1.7
 
 [1.6]: https://github.com/will-bates11/GridField/compare/v1.5...v1.6
