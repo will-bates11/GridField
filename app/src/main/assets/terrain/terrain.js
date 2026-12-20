@@ -218,11 +218,10 @@
             picture.src = urls[symbol.image] ||
                 (urls[symbol.image] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image.svg));
             node.append(picture);
-            // Symbols are never faded for terrain cover. The cover test takes symbols on
-            // open ground as hidden once the view is tilted, and a diagram has to stay whole.
             missionMarkers.push({ image, picture, marker: new maplibregl.Marker({
-                element: node, opacityWhenCovered: '1', pitchAlignment: 'viewport', rotationAlignment: 'viewport'
+                element: node, pitchAlignment: 'viewport', rotationAlignment: 'viewport'
             }).setLngLat(symbol.at).addTo(map) });
+
         }
         drawMissions();
     }
@@ -409,6 +408,13 @@
     window.GridMap = {
         start(data) {
             config = data.config;
+            // The map draws at a capped pixel ratio to keep the frame rate up. MapLibre sizes
+            // and reads its terrain depth buffer with the window's ratio instead of the map's,
+            // so on a denser screen every lookup landed in the wrong place and markers on open
+            // ground were taken as hidden behind terrain. Reporting the capped ratio to the
+            // page keeps the two in step.
+            const ratio = Math.min(window.devicePixelRatio || 1, 1.7);
+            Object.defineProperty(window, 'devicePixelRatio', { get: () => ratio, configurable: true });
             try {
                 map = new maplibregl.Map({
                     container: element,
@@ -418,7 +424,7 @@
                     center: data.camera.center, zoom: data.camera.zoom, bearing: data.camera.bearing,
                     pitch: data.camera.pitch, maxPitch: 72, minZoom: 1, maxZoom: 21,
                     attributionControl: false, renderWorldCopies: true,
-                    fadeDuration: 100, pixelRatio: Math.min(window.devicePixelRatio || 1, 1.7)
+                    fadeDuration: 100, pixelRatio: ratio
                 });
             } catch (_) {
                 bridge.failed();

@@ -106,7 +106,8 @@ The pencil button at the lower left of the map opens a toolbar for building miss
 - **Snap.** While a tool is active, the snap button cycles between off, the 100 m MGRS grid, and the 10 m grid for new and moved points.
 - **Gestures.** One finger pans and two fingers zoom as usual. Taps only add points while a drawing tool is selected, and a long-press on the map offers to start a waypoint, symbol, line, arrow, area, or label at that spot.
 - **Missions.** The layers button in the toolbar lists the missions, with a switch for each one's visibility. The selected mission receives new symbols and drawings. Missions can be added, renamed, zoomed to, exported, and deleted there.
-- **3D.** Visible missions are also shown in the 3D view. Lines, arrows, and areas follow the terrain, and symbols and captions stand upright. Symbols stay visible when terrain is in front of them. Diagrams are drawn and edited on the 2D map.
+- **3D.** Visible missions are also shown in the 3D view. Lines, arrows, and areas follow the terrain, and symbols and captions stand upright. Diagrams
+ are drawn and edited on the 2D map.
 - **Export and import.** A mission package holds the chosen missions and all saved waypoints. **GeoJSON** writes one FeatureCollection in which every feature carries its mission, its kind, its symbol code, and the MGRS reference of its location. **KMZ** writes a `doc.kml` that other map tools can display, plus the same GeoJSON so GridField can restore everything. Import a package from the missions list or with **Import KML, KMZ or GeoJSON** in **Layers**. Imported missions are added as new copies, and waypoints already on the device are not duplicated.
 
 Mission files are stored on the device, one GeoJSON file per mission. The symbol set is a core subset of MIL-STD-2525C.

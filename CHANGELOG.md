@@ -4,6 +4,10 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Waypoints and other markers in the 3D view no longer fade as if hidden behind terrain when they stand on open ground and the view is tilted. Mission symbols now fade behind terrain the same way waypoints do.
+
 ## [1.8] - 2026-12-19
 
 ### Added
