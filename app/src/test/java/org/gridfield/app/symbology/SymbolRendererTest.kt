@@ -451,6 +451,15 @@ class SymbolRendererTest {
         assertEquals(MeasureGeometry.LINE, phaseLine?.geometry)
         assertEquals("PL RED", phaseLine?.caption(" red ".uppercase()))
         assertEquals("OBJ", ControlMeasures.find(Sidc.parse("GFGPOAO---"))?.caption(""))
+        // Only fire support lines and areas show an effective period, and one end of it is enough.
+        val noFire = ControlMeasures.find(Sidc.parse("GFFPACNI--"))
+        assertEquals("NFA\n191400ZDEC26", noFire?.caption("", "191400ZDEC26", ""))
+        assertEquals("PL RED", phaseLine?.caption("RED", "191400ZDEC26", "200600ZDEC26"))
+        assertFalse(ControlMeasures.find(Sidc.parse("GFFPPTS---"))!!.timed)
+        // Both axes of advance are wide arrows, and only the main attack closes its shaft.
+        assertEquals(MeasureStyle.WIDE_MAIN_ARROW, ControlMeasures.find(Sidc.parse("GFGPOLAGM-"))?.style)
+        assertEquals(MeasureStyle.WIDE_ARROW, ControlMeasures.find(Sidc.parse("GFGPOLAGS-"))?.style)
+        assertTrue(MeasureStyle.WIDE_MAIN_ARROW.wide && MeasureStyle.WIDE_ARROW.wide && !MeasureStyle.MAIN_ARROW.wide)
         assertEquals(MeasureGeometry.ARROW, ControlMeasures.find(Sidc.parse("GHGPOLAGM-"))?.geometry)
         assertNull(ControlMeasures.find(Sidc.parse("SFGPUCI---")))
         assertEquals(ControlMeasures.all.size, ControlMeasures.all.map { it.key }.toSet().size)

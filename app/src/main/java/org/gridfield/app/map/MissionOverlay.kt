@@ -228,7 +228,7 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
         val measure = sidc?.let(ControlMeasures::find)
         val color = sidc?.let { ControlMeasures.color(it.affiliation.identity) } ?: INK
         val dashed = sidc?.anticipated == true
-        val caption = measure?.caption(item.label) ?: item.label
+        val caption = measure?.caption(item.label, item.effectiveFrom, item.effectiveTo) ?: item.label
         when (item.kind) {
             GraphicKind.TEXT -> {
                 if (selected) {
@@ -258,9 +258,9 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
                 } else if (caption.isNotBlank()) {
                     val first = points.first()
                     val last = points.last()
-                    drawCaption(canvas, caption, first.x, first.y - 12f * density, rotation, color)
+                    drawCaption(canvas, caption, first.x, first.y - 12f * density, rotation, color, above = true)
                     if (hypot(last.x - first.x, last.y - first.y) > 140f * density) {
-                        drawCaption(canvas, caption, last.x, last.y - 12f * density, rotation, color)
+                        drawCaption(canvas, caption, last.x, last.y - 12f * density, rotation, color, above = true)
                     }
                 }
             }
@@ -356,11 +356,11 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
         val tip = points.last()
         val before = points.dropLast(1).lastOrNull { hypot(tip.x - it.x, tip.y - it.y) > 1f } ?: return
         val angle = atan2(tip.y - before.y, tip.x - before.x)
-        val wide = style == MeasureStyle.WIDE_ARROW
+        val wide = style.wide
         // The head of an axis of advance grows with its shaft.
         val scale = axisWidth / GraphicLayout.DEFAULT_AXIS_WIDTH
-        val headLength = (if (wide) 30f * scale else 17f) * density
-        val headHalf = (if (wide) 19f * scale else 8.5f) * density
+        val headLength = (if (wide) GraphicLayout.HEAD_LENGTH * scale else 17f) * density
+        val headHalf = (if (wide) GraphicLayout.HEAD_HALF * scale else 8.5f) * density
         fun head(at: PointF) = Path().apply {
             val backX = at.x - cos(angle) * headLength
             val backY = at.y - sin(angle) * headLength
@@ -396,6 +396,18 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
             line.color = color
             line.strokeWidth = 3f * density
             canvas.drawPath(outline, line)
+            if (style == MeasureStyle.WIDE_MAIN_ARROW) {
+                // The two sides of the shaft meet at a point inside the head.
+                val baseX = tip.x - cos(angle) * headLength
+                val baseY = tip.y - sin(angle) * headLength
+                val neck = (axisWidth / 2f - 1.5f) * density
+                val reach = headLength * GraphicLayout.MAIN_NOTCH
+                canvas.drawPath(Path().apply {
+                    moveTo(baseX - sin(angle) * neck, baseY + cos(angle) * neck)
+                    lineTo(baseX + cos(angle) * reach, baseY + sin(angle) * reach)
+                    lineTo(baseX + sin(angle) * neck, baseY - cos(angle) * neck)
+                }, line)
+            }
         } else {
             strokePath(canvas, shaft, color, 3f, dashed, selected)
             fill.color = color
@@ -407,20 +419,28 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
         }
     }
 
-    /** Text stays upright when the map is rotated. */
+    /**
+     * Text stays upright when the map is rotated. A caption of several lines
+     * is centered on [y], or with [above] ends there so it grows away from a line.
+     */
     private fun drawCaption(canvas: Canvas, value: String, x: Float, y: Float, rotation: Float, color: Int,
-                            sizeDp: Float = 13.5f) {
+                            sizeDp: Float = 13.5f, above: Boolean = false) {
         canvas.save()
         canvas.rotate(-rotation, x, y)
         text.textSize = sizeDp * density
-        val baseline = y + text.textSize * 0.35f
-        text.style = Paint.Style.STROKE
-        text.strokeWidth = 3.5f * density
-        text.color = CASING
-        canvas.drawText(value, x, baseline, text)
-        text.style = Paint.Style.FILL
-        text.color = color
-        canvas.drawText(value, x, baseline, text)
+        val lines = value.split('\n')
+        val pitch = text.textSize * 1.2f
+        val first = y + text.textSize * 0.35f - pitch * (lines.size - 1) * (if (above) 1f else 0.5f)
+        lines.forEachIndexed { index, part ->
+            val baseline = first + pitch * index
+            text.style = Paint.Style.STROKE
+            text.strokeWidth = 3.5f * density
+            text.color = CASING
+            canvas.drawText(part, x, baseline, text)
+            text.style = Paint.Style.FILL
+            text.color = color
+            canvas.drawText(part, x, baseline, text)
+        }
         canvas.restore()
     }
 

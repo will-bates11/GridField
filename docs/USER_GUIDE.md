@@ -195,7 +195,8 @@ After finishing, choose what the shape is, such as a phase line, boundary, FLOT,
 Two kinds of shape have more to set:
 
 - **Boundary**: name the unit on each side and pick the size of the units it divides. The size mark, such as II for battalions or X for brigades, is drawn across the line with a unit name on each side, and repeats along a long boundary. The first name goes on the left of the line as you drew it.
-- **Axis of advance**: enter a width on the ground in meters and the arrow keeps that width as you zoom. Leave it blank for an arrow of fixed size on screen.
+- **Axis of advance**: enter a width on the ground in meters and the arrow keeps that width as you zoom. Leave it blank for an arrow of fixed size on screen. The main attack is the arrow whose shaft closes to a point inside the head, and a supporting attack leaves the shaft open.
+- **Fire support lines and areas**: a fire support coordination line, coordinated fire line, no-fire line, restrictive fire line, and the no-fire, restrictive fire, and free fire areas take an effective date-time group, such as 191400ZDEC26, and an end time if the period has one. The period is shown under the label.
 
 A shape left as a plain line, arrow, or area is saved under the general code for its family in the standard, so it keeps its affiliation color and planned status.
 

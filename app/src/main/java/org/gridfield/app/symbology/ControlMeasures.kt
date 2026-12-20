@@ -3,7 +3,12 @@ package org.gridfield.app.symbology
 enum class MeasureGeometry { POINT, LINE, AREA, ARROW }
 
 /** How a line or arrow is decorated beyond a plain stroke. */
-enum class MeasureStyle { PLAIN, FRONT_LINE, BOUNDARY, WIDE_ARROW, MAIN_ARROW }
+enum class MeasureStyle {
+    PLAIN, FRONT_LINE, BOUNDARY, WIDE_ARROW, WIDE_MAIN_ARROW, MAIN_ARROW;
+
+    /** An axis of advance, drawn as an outlined arrow that can be given a ground width. */
+    val wide get() = this == WIDE_ARROW || this == WIDE_MAIN_ARROW
+}
 
 /**
  * A MIL-STD-2525C tactical graphic the diagram layer can draw. [category] is
@@ -24,8 +29,18 @@ class ControlMeasure(
     fun sidc(affiliation: Affiliation, status: Status = Status.PRESENT): Sidc =
         Sidc.of(Sidc.TACTICAL_GRAPHIC, affiliation, category, status, function)
 
-    /** The caption drawn on the map, such as "PL RED" or "OBJ IRON". */
-    fun caption(label: String): String = listOf(abbreviation, label.trim()).filter(String::isNotEmpty).joinToString(" ")
+    /** Fire support lines and areas are the graphics the standard gives an effective date-time group. */
+    val timed get() = category == 'F' && geometry != MeasureGeometry.POINT
+
+    /**
+     * The caption drawn on the map, such as "PL RED" or "OBJ IRON". A timed
+     * graphic adds its effective period on a second line.
+     */
+    fun caption(label: String, from: String = "", to: String = ""): String {
+        val name = listOf(abbreviation, label.trim()).filter(String::isNotEmpty).joinToString(" ")
+        val period = if (timed) listOf(from.trim(), to.trim()).filter(String::isNotEmpty).joinToString(" - ") else ""
+        return listOf(name, period).filter(String::isNotEmpty).joinToString("\n")
+    }
 }
 
 /**
@@ -38,6 +53,14 @@ object GraphicLayout {
     const val MAX_AXIS_WIDTH = 400f
     /** A boundary longer than this on screen repeats its marks along its length. */
     const val REPEAT_LENGTH = 700f
+    /** Head length and half width of an axis of advance at the default shaft width. */
+    const val HEAD_LENGTH = 30f
+    const val HEAD_HALF = 19f
+    /**
+     * A main attack closes its shaft with a point inside the head. This is how
+     * far that point sits ahead of the head's base, as a share of the head's length.
+     */
+    const val MAIN_NOTCH = 0.45f
 
     /** Where along a boundary its size mark and unit names go, as fractions of its length. */
     fun boundaryStations(screenLength: Float): List<Float> =
@@ -103,7 +126,7 @@ object ControlMeasures {
         ControlMeasure('G', "OLAGS", "Axis of advance, supporting attack", MeasureGeometry.ARROW,
             style = MeasureStyle.WIDE_ARROW),
         ControlMeasure('G', "OLAGM", "Axis of advance, main attack", MeasureGeometry.ARROW,
-            style = MeasureStyle.WIDE_ARROW),
+            style = MeasureStyle.WIDE_MAIN_ARROW),
         ControlMeasure('G', "OLKA", "Direction of attack, aviation", MeasureGeometry.ARROW),
 
         // Points.

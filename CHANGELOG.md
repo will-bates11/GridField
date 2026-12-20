@@ -4,6 +4,14 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Fire support lines and areas (FSCL, CFL, NFL, RFL, NFA, RFA, FFA) can carry an effective date-time group, with an end time if the period has one. It is shown under the label and saved in the mission file.
+
+### Changed
+
+- An axis of advance for the main attack now closes its shaft with a point inside the arrowhead, which tells it apart from a supporting attack.
+
 ## [1.10] - 2026-12-19
 
 ### Added

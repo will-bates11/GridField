@@ -53,7 +53,10 @@ internal data class MissionGraphic(
     /** The unit on the far side of a boundary. [label] names the unit on the near side. */
     val otherLabel: String = "",
     /** Width on the ground of an axis of advance, in meters. Null draws the default width. */
-    val widthMeters: Double? = null
+    val widthMeters: Double? = null,
+    /** The effective date-time group of a fire support line or area, and the end of the period if it has one. */
+    val effectiveFrom: String = "",
+    val effectiveTo: String = ""
 ) : MissionItem
 
 internal fun MissionItem.withId(id: String): MissionItem = when (this) {
@@ -85,6 +88,8 @@ internal object MissionCodec {
     /** The widths an axis of advance may be given, in meters. */
     const val MIN_WIDTH = 10.0
     const val MAX_WIDTH = 100_000.0
+    /** The longest date-time group the standard allows, such as 191400ZDEC26. */
+    const val DATE_TIME_LIMIT = 16
 
     fun encode(
         missions: List<Mission>,
@@ -124,6 +129,8 @@ internal object MissionCodec {
                         item.sidc?.let { properties.put("sidc", it) }
                         if (item.otherLabel.isNotBlank()) properties.put("otherLabel", item.otherLabel)
                         item.widthMeters?.let { properties.put("widthMeters", it) }
+                        if (item.effectiveFrom.isNotBlank()) properties.put("effectiveFrom", item.effectiveFrom)
+                        if (item.effectiveTo.isNotBlank()) properties.put("effectiveTo", item.effectiveTo)
                     }
                 }
                 mgrs(anchor)?.let { properties.put("mgrs", it) }
@@ -200,7 +207,8 @@ internal object MissionCodec {
                 MissionGraphic(id, graphic, points, text(properties, "label", 40),
                     properties.optString("sidc").trim().uppercase().take(15).takeIf { it.length >= 10 },
                     text(properties, "otherLabel", 40),
-                    properties.optDouble("widthMeters").takeIf { it in MIN_WIDTH..MAX_WIDTH })
+                    properties.optDouble("widthMeters").takeIf { it in MIN_WIDTH..MAX_WIDTH },
+                    text(properties, "effectiveFrom", DATE_TIME_LIMIT), text(properties, "effectiveTo", DATE_TIME_LIMIT))
             }
             val missionId = properties.optString("mission").take(80).ifBlank { declared.firstOrNull()?.id ?: "mission" }
             val mission = missions[missionId] ?: Mission(missionId,

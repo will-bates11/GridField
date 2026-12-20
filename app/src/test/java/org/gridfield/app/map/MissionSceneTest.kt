@@ -26,6 +26,24 @@ class MissionSceneTest {
         scene.getJSONArray("graphics").let { list -> List(list.length()) { list.getJSONObject(it) } }
 
     @Test
+    fun mainAttackAxesAndEffectivePeriodsReachTheScene() {
+        fun axis(code: String) = MissionGraphic("a", GraphicKind.ARROW, listOf(Coordinate(50.1, 8.5), Coordinate(50.2, 8.6)),
+            "", code)
+        val fscl = MissionGraphic("f", GraphicKind.LINE, listOf(Coordinate(50.1, 8.5), Coordinate(50.2, 8.6)),
+            "X CORPS", "GFFPLCF--------", effectiveFrom = "191400ZDEC26", effectiveTo = "200600ZDEC26")
+        // A phase line is not a timed graphic, so a period stored on one is not shown.
+        val timedPhaseLine = fscl.copy(id = "p", sidc = "GFGPGLP--------")
+        val drawn = graphics(MissionScene.build(listOf(Mission("m1", "COA 1", true,
+            listOf(axis("GFGPOLAGM------"), axis("GFGPOLAGS------"), fscl, timedPhaseLine)))))
+        assertEquals("wide", drawn[0].getString("style"))
+        assertTrue(drawn[0].getBoolean("mainAttack"))
+        assertEquals("wide", drawn[1].getString("style"))
+        assertFalse(drawn[1].getBoolean("mainAttack"))
+        assertEquals("FSCL X CORPS\n191400ZDEC26 - 200600ZDEC26", drawn[2].getString("caption"))
+        assertEquals("PL X CORPS", drawn[3].getString("caption"))
+    }
+
+    @Test
     fun boundariesAndWideAxesCarryTheirLayout() {
         val boundary = MissionGraphic("g5", GraphicKind.LINE, listOf(Coordinate(50.1, 8.5), Coordinate(50.2, 8.5)),
             "1-64", "GFGPGLB----F---", otherLabel = "2-7")

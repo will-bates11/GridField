@@ -161,6 +161,15 @@
                     path('inner', shaft, { width: width - 6 });
                     fillHead(last, '#ffffff');
                     path('outline', head(last), { color: item.color });
+                    if (item.mainAttack) {
+                        // The two sides of the shaft meet at a point inside the head.
+                        const base = [last[0] - cos * length, last[1] - sin * length];
+                        const neck = width / 2 - 1.5;
+                        const reach = length * 0.45;
+                        path('outline', [[base[0] - sin * neck, base[1] + cos * neck],
+                            [base[0] + cos * reach, base[1] + sin * reach],
+                            [base[0] + sin * neck, base[1] - cos * neck]], { color: item.color });
+                    }
                 } else {
                     line(shaft, item.color, 3, item.dashed, true);
                     fillHead(last, item.color);

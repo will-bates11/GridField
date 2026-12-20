@@ -61,12 +61,12 @@ internal object MissionScene {
         val sidc = item.sidc?.let(Sidc::parseOrNull)
         val measure = sidc?.let(ControlMeasures::find)
         val color = sidc?.let { ControlMeasures.color(it.affiliation.identity) } ?: MissionOverlay.INK
-        val caption = measure?.caption(item.label) ?: item.label
+        val caption = measure?.caption(item.label, item.effectiveFrom, item.effectiveTo) ?: item.label
         val style = when (measure?.style ?: MeasureStyle.PLAIN) {
             MeasureStyle.PLAIN -> "plain"
             MeasureStyle.FRONT_LINE -> "front"
             MeasureStyle.BOUNDARY -> "boundary"
-            MeasureStyle.WIDE_ARROW -> "wide"
+            MeasureStyle.WIDE_ARROW, MeasureStyle.WIDE_MAIN_ARROW -> "wide"
             MeasureStyle.MAIN_ARROW -> "main"
         }
         val points = JSONArray()
@@ -86,6 +86,7 @@ internal object MissionScene {
             .put("other", item.otherLabel.trim())
             .put("echelon", sidc?.echelon?.takeIf { measure?.style == MeasureStyle.BOUNDARY }
                 ?.let(GraphicLayout::echelonMark).orEmpty())
+            .put("mainAttack", measure?.style == MeasureStyle.WIDE_MAIN_ARROW)
             .apply { item.widthMeters?.let { put("widthMeters", it) } }
     }
 }

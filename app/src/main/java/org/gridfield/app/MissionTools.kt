@@ -676,6 +676,12 @@ internal class MissionTools(
         echelonPicker.setSelection(echelon?.let { it.ordinal + 1 } ?: 0)
         val width = input("Width on the ground in meters", existing?.widthMeters?.let { it.roundToInt().toString() }, 6)
             .apply { inputType = InputType.TYPE_CLASS_NUMBER }
+        val from = input("Effective from, such as 191400ZDEC26", existing?.effectiveFrom, MissionCodec.DATE_TIME_LIMIT)
+        val until = input("Effective until", existing?.effectiveTo, MissionCodec.DATE_TIME_LIMIT)
+        val timeSection = column().apply {
+            addView(from)
+            addView(until)
+        }
         val boundarySection = column().apply {
             addView(other)
             addView(label("Size of the units it divides"))
@@ -685,7 +691,8 @@ internal class MissionTools(
         fun arrange() {
             val boundary = style() == MeasureStyle.BOUNDARY
             boundarySection.visibility = if (boundary) View.VISIBLE else View.GONE
-            width.visibility = if (style() == MeasureStyle.WIDE_ARROW) View.VISIBLE else View.GONE
+            width.visibility = if (style().wide) View.VISIBLE else View.GONE
+            timeSection.visibility = if (measures.getOrNull(type - 1)?.timed == true) View.VISIBLE else View.GONE
             text.hint = if (boundary) "Unit on this side, such as 1-64" else "Label, such as RED or IRON"
         }
         val typePicker = spinner(names, "Graphic type") { type = it; arrange() }
@@ -699,6 +706,7 @@ internal class MissionTools(
         content.addView(text)
         content.addView(boundarySection)
         content.addView(width)
+        content.addView(timeSection)
         content.addView(txt("${points.size} points, starting at ${describe(points.first())}", 12, MUTED, mono = true)
             .apply { setPadding(0, px(8), 0, 0) })
 
@@ -708,16 +716,18 @@ internal class MissionTools(
             .setPositiveButton("Save") { _, _ ->
                 val status = if (planned.isChecked) Status.ANTICIPATED else Status.PRESENT
                 val boundary = style() == MeasureStyle.BOUNDARY
+                val timed = measures.getOrNull(type - 1)?.timed == true
                 val sidc = (measures.getOrNull(type - 1)?.sidc(affiliation, status)
                     ?: Sidc.of(Sidc.TACTICAL_GRAPHIC, affiliation, 'G', status, generic))
                     .with(echelon = if (boundary) echelon else null)
                 val meters = width.text.toString().toDoubleOrNull()
-                    ?.takeIf { style() == MeasureStyle.WIDE_ARROW && it > 0 }
+                    ?.takeIf { style().wide && it > 0 }
                     ?.coerceIn(MissionCodec.MIN_WIDTH, MissionCodec.MAX_WIDTH)
                 lastAffiliation = affiliation
                 model.saveMissionItem(MissionGraphic(existing?.id ?: MissionRepository.newId(), kind, points,
                     text.text.toString().trim(), sidc.code,
-                    if (boundary) other.text.toString().trim() else "", meters))
+                    if (boundary) other.text.toString().trim() else "", meters,
+                    if (timed) from.text.toString().trim() else "", if (timed) until.text.toString().trim() else ""))
             }.create()
         // A stray touch outside the dialog should not throw away a shape that was just drawn.
         dialog.setCanceledOnTouchOutside(existing != null)

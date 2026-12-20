@@ -42,6 +42,24 @@ class MissionCodecTest {
     }
 
     @Test
+    fun effectivePeriodsSurviveARoundTripAndAreLimited() {
+        val line = MissionGraphic("g7", GraphicKind.LINE, listOf(Coordinate(50.1, 8.5), Coordinate(50.2, 8.6)),
+            "X CORPS", "GFFPLCF--------", effectiveFrom = "191400ZDEC26", effectiveTo = "200600ZDEC26")
+        val mission = Mission("m4", "COA 4", true, listOf(line))
+        val root = JSONObject(MissionCodec.encode(listOf(mission)).toString())
+        assertEquals(listOf(mission), MissionCodec.decode(root).missions)
+        val properties = root.getJSONArray("features").getJSONObject(0).getJSONObject("properties")
+        assertEquals("191400ZDEC26", properties.getString("effectiveFrom"))
+        // A graphic with no period writes neither entry.
+        val plain = JSONObject(MissionCodec.encode(listOf(Mission("m", "M", true, listOf(line.copy(effectiveFrom = "",
+            effectiveTo = ""))))).toString()).getJSONArray("features").getJSONObject(0).getJSONObject("properties")
+        assertFalse(plain.has("effectiveFrom") || plain.has("effectiveTo"))
+        properties.put("effectiveTo", "X".repeat(40))
+        val read = MissionCodec.decode(root).missions.single().items.single() as MissionGraphic
+        assertEquals(MissionCodec.DATE_TIME_LIMIT, read.effectiveTo.length)
+    }
+
+    @Test
     fun unusableWidthsAndOverlongFieldsAreDropped() {
         val root = JSONObject(MissionCodec.encode(listOf(Mission("m", "M", true,
             listOf(attack.copy(widthMeters = 800.0), platoon)))).toString())
