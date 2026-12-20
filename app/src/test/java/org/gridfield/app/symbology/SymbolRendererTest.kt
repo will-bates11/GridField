@@ -344,6 +344,9 @@ class SymbolRendererTest {
         assertEquals(Echelon.entries.size, Echelon.entries.map(GraphicLayout::echelonMark).toSet().size)
         assertEquals(listOf(0.5f), GraphicLayout.boundaryStations(300f))
         assertEquals(3, GraphicLayout.boundaryStations(900f).size)
+        // A name beside a line running up the screen is pushed out by half its width, so it clears the line.
+        assertEquals(GraphicLayout.SIDE_GAP + 40f, GraphicLayout.sideReach(1f, 0f, 80f, 14f), 0.001f)
+        assertEquals(GraphicLayout.SIDE_GAP + 7f, GraphicLayout.sideReach(0f, -1f, 80f, 14f), 0.001f)
         assertEquals(MeasureStyle.BOUNDARY, ControlMeasures.find(Sidc.parse("GFGPGLB----F---"))?.style)
     }
 

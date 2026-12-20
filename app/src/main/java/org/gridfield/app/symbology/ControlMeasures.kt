@@ -66,6 +66,17 @@ object GraphicLayout {
     fun boundaryStations(screenLength: Float): List<Float> =
         if (screenLength > REPEAT_LENGTH) listOf(0.2f, 0.5f, 0.8f) else listOf(0.5f)
 
+    /** The gap between a boundary and the unit names beside it. */
+    const val SIDE_GAP = 10f
+
+    /**
+     * How far from a boundary the middle of a unit name sits, so the whole name
+     * clears the line whichever way the line runs. [nx] and [ny] are the line's
+     * unit normal in the frame the text is upright in.
+     */
+    fun sideReach(nx: Float, ny: Float, width: Float, height: Float): Float =
+        SIDE_GAP + (kotlin.math.abs(nx) * width + kotlin.math.abs(ny) * height) / 2f
+
     /** The shaft width in screen units for an axis that is [meters] wide on the ground. */
     fun axisWidth(meters: Double?, metersPerUnit: Double): Float =
         if (meters == null || metersPerUnit <= 0.0) DEFAULT_AXIS_WIDTH

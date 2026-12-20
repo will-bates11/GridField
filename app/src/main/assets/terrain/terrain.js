@@ -104,8 +104,13 @@
                         if (rotate > 90) rotate -= 180; else if (rotate < -90) rotate += 180;
                         add('Point', toLngLat(at), { role: 'mark', color: item.color, text: item.echelon, size: 15, rotate });
                     }
-                    const side = (text, sign) => text && add('Point', toLngLat([at[0] + sign * sin * 17, at[1] - sign * cos * 17]),
-                        { role: 'caption', color: item.color, text, size: 13.5 });
+                    // The name's middle sits far enough out that the whole name clears the line.
+                    const side = (text, sign) => {
+                        if (!text) return;
+                        const reach = 10 + (Math.abs(sin) * text.length * 13.5 * 0.6 + Math.abs(cos) * 13.5) / 2;
+                        add('Point', toLngLat([at[0] + sign * sin * reach, at[1] - sign * cos * reach]),
+                            { role: 'caption', color: item.color, text, size: 13.5 });
+                    };
                     side(item.caption, 1);
                     side(item.other, -1);
                     break;

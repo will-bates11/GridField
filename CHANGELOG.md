@@ -4,6 +4,10 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- The unit names beside a boundary no longer run over the line and its size mark when the boundary runs north to south.
+
 ## [1.11] - 2026-12-19
 
 ### Added

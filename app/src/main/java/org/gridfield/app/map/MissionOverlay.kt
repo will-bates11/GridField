@@ -304,9 +304,18 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
                 drawCaption(canvas, mark, x, y, 0f, color, 15f)
                 canvas.restore()
             }
-            val reach = 17f * density
-            if (near.isNotBlank()) drawCaption(canvas, near.trim(), x + tangent[1] * reach, y - tangent[0] * reach, rotation, color)
-            if (far.isNotBlank()) drawCaption(canvas, far.trim(), x - tangent[1] * reach, y + tangent[0] * reach, rotation, color)
+            // Names are drawn upright, so the line's normal is turned into their frame to size the gap.
+            val turn = Math.toRadians(rotation.toDouble())
+            val nx = (tangent[1] * cos(turn) + tangent[0] * sin(turn)).toFloat()
+            val ny = (tangent[1] * sin(turn) - tangent[0] * cos(turn)).toFloat()
+            text.textSize = 13.5f * density
+            fun side(name: String, sign: Float) {
+                if (name.isBlank()) return
+                val reach = GraphicLayout.sideReach(nx, ny, text.measureText(name.trim()), text.textSize)
+                drawCaption(canvas, name.trim(), x + sign * tangent[1] * reach, y - sign * tangent[0] * reach, rotation, color)
+            }
+            side(near, 1f)
+            side(far, -1f)
         }
     }
 
