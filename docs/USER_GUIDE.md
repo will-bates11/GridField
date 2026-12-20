@@ -22,7 +22,7 @@ This guide covers every feature of the app. For installing and building, see the
 
 ## The screen
 
-<img src="screenshots/mission-2d.jpg" width="270" alt="The 2D map with a mission diagram on satellite imagery">
+<img src="screenshots/mission-2d.jpg" width="270" alt="The 2D map with a brigade sector of a mission diagram on satellite imagery">
 
 From top to bottom:
 
@@ -147,7 +147,7 @@ Tap a marker on the map, or pick it from **Points**, to copy its coordinates, go
 
 | Terrain preview | A mission in 3D |
 | --- | --- |
-| <img src="screenshots/terrain-preview.jpg" width="270" alt="Mount Rainier in the 3D view"> | <img src="screenshots/mission-3d.jpg" width="270" alt="A mission diagram draped on terrain"> |
+| <img src="screenshots/terrain-preview.jpg" width="270" alt="Mount Rainier in the 3D view"> | <img src="screenshots/mission-3d.jpg" width="270" alt="A brigade sector of a mission diagram draped on terrain"> |
 
 Tap **3D** to see the same place in perspective, with the basemap and the grid draped over real elevation. Tap **2D** to go back to the flat map at the same view.
 
@@ -162,6 +162,18 @@ The 3D view needs Android System WebView with WebGL. If that cannot start, the a
 ## Mission diagrams
 
 <img src="screenshots/mission-tools.jpg" width="270" alt="The mission drawing tools on the left edge of the map">
+
+The pictures in this section come from one example, a made-up division attack over a 10 km square with boundaries from division down to battalion, phase lines, fire support measures, objectives, and the units of both sides. The file is [examples/iron-strike.geojson](examples/iron-strike.geojson). To look at it on your own device, copy it over and use **Import a mission package** in the missions list.
+
+| The whole 10 km area | One brigade sector | Close to an objective |
+| --- | --- | --- |
+| <img src="screenshots/mission-overview.jpg" width="250" alt="The whole division overlay at once"> | <img src="screenshots/mission-2d.jpg" width="250" alt="The eastern brigade sector"> | <img src="screenshots/mission-objective-2d.jpg" width="250" alt="An objective with the head of the main attack arrow, a target, and enemy units"> |
+
+Symbols and labels keep the same size on screen at every zoom, so a whole division area is crowded on a phone and reads best a sector at a time.
+
+| Units at the line of departure | Fire support measures |
+| --- | --- |
+| <img src="screenshots/mission-units.jpg" width="270" alt="Companies in an attack position with a start point, a passage point, and the line of departure"> | <img src="screenshots/mission-fires-2d.jpg" width="270" alt="A supporting attack beside a restrictive fire area and a coordinated fire line with their effective times"> |
 
 The pencil at the lower left opens the drawing tools. Each mission or course of action is a separate diagram that can be shown or hidden. From the top, the tools are: symbol, line, arrow, area, text, delete, missions, and hide tools.
 
@@ -198,6 +210,8 @@ Two kinds of shape have more to set:
 - **Axis of advance**: enter a width on the ground in meters and the arrow keeps that width as you zoom. Leave it blank for an arrow of fixed size on screen. The main attack is the arrow whose shaft closes to a point inside the head, and a supporting attack leaves the shaft open.
 - **Fire support lines and areas**: a fire support coordination line, coordinated fire line, no-fire line, restrictive fire line, and the no-fire, restrictive fire, and free fire areas take an effective date-time group, such as 191400ZDEC26, and an end time if the period has one. The period is shown under the label.
 
+<img src="screenshots/graphic-editor.jpg" width="270" alt="Editing a coordinated fire line, with its label and effective time">
+
 A shape left as a plain line, arrow, or area is saved under the general code for its family in the standard, so it keeps its affiliation color and planned status.
 
 ### Text
@@ -231,6 +245,10 @@ The layers button in the toolbar lists the missions. Each has a switch for its v
 ### Missions in 3D
 
 Visible missions are shown in the 3D view. Lines, arrows, and areas follow the ground, and symbols and labels stand upright. Diagrams are drawn and edited on the 2D map only.
+
+| An objective in 3D | A supporting attack in 3D | The line of departure in 3D |
+| --- | --- | --- |
+| <img src="screenshots/mission-objective-3d.jpg" width="250" alt="The objective and the main attack arrow draped on the ground"> | <img src="screenshots/mission-fires-3d.jpg" width="250" alt="A supporting attack, a restrictive fire area, and phase lines on terrain"> | <img src="screenshots/mission-units-3d.jpg" width="250" alt="Companies at their attack position with the hills behind them"> |
 
 ### Export and import
 

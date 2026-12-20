@@ -3,11 +3,19 @@
 GridField is an Android map for finding, reading, and plotting Military Grid Reference System (MGRS) coordinates. It draws the MGRS grid over street, satellite, and topographic maps, shows the same ground in 3D, keeps waypoints, and builds mission diagrams with military symbols.
 
 <p>
-  <img src="docs/screenshots/mission-2d.jpg" width="200" alt="A mission diagram on satellite imagery with the MGRS grid">
-  <img src="docs/screenshots/mission-3d.jpg" width="200" alt="The same mission draped on 3D terrain">
+  <img src="docs/screenshots/mission-2d.jpg" width="200" alt="A brigade sector of a division attack drawn on satellite imagery with the MGRS grid">
+  <img src="docs/screenshots/mission-3d.jpg" width="200" alt="The same sector draped on 3D terrain">
+  <img src="docs/screenshots/mission-objective-2d.jpg" width="200" alt="Close-up of an objective, the main attack arrow, a target, and enemy units">
+  <img src="docs/screenshots/mission-fires-3d.jpg" width="200" alt="A supporting attack, a restrictive fire area, and phase lines in 3D">
+</p>
+<p>
+  <img src="docs/screenshots/mission-units.jpg" width="200" alt="Companies at their attack position behind the line of departure">
+  <img src="docs/screenshots/mission-overview.jpg" width="200" alt="The whole 10 km division overlay">
   <img src="docs/screenshots/street-map.jpg" width="200" alt="Close-up street map with building outlines">
   <img src="docs/screenshots/terrain-preview.jpg" width="200" alt="Mount Rainier in the 3D terrain view">
 </p>
+
+The mission in these pictures is a made-up division attack over a 10 km square. It is in [docs/examples/iron-strike.geojson](docs/examples/iron-strike.geojson) and can be imported from the missions list.
 
 ## Features
 
