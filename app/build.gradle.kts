@@ -21,8 +21,8 @@ android {
         applicationId = "org.gridfield.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.9"
+        versionCode = 13
+        versionName = "1.10"
     }
 
     signingConfigs {
