@@ -58,22 +58,28 @@ object SymbolRenderer {
             }
             return controlPoint(sidc, measure, labels)
         }
-        val frame = Frame.of(sidc)
         val match = SymbolCatalog.find(sidc)
+        val frame = Frame.of(sidc, match?.def?.family)
+        // Natural events and a few tracks are drawn as a bare icon.
+        val framed = match?.def?.family != FrameFamily.NONE
         val elements = mutableListOf<Element>()
         val uncertain = sidc.affiliation.uncertain || sidc.anticipated
 
-        elements += Element.Shape(frame.area, fill = frame.fill)
-        if (sidc.isWarfighting && sidc.dimension == Dimension.SPACE) {
-            elements += Element.Shape(Frame.spaceCap(frame.identity), fill = BLACK)
+        val mine = match?.def?.family == FrameFamily.MINE
+        if (framed) {
+            if (!mine) elements += Element.Shape(frame.area, fill = frame.fill)
+            if ((sidc.isWarfighting || sidc.isSignals) && sidc.dimension == Dimension.SPACE) {
+                elements += Element.Shape(Frame.spaceCap(frame.identity), fill = BLACK)
+            }
+            elements += Element.Shape(frame.outline, stroke = if (mine) Frame.mineOutline(frame.fillIdentity) else BLACK,
+                dashed = uncertain)
         }
-        elements += Element.Shape(frame.outline, stroke = BLACK, dashed = uncertain)
         // Violent, operational, and rape activities are marked at the corners of the frame.
         if (sidc.isStability && sidc.dimensionCode in "VOR") {
             elements += Element.Shape(activityCorners(frame.identity), fill = BLACK)
         }
         if (labels[TextField.SPECIAL_HEADQUARTERS].isEmpty()) {
-            match?.let { elements += IconBuilder(frame).apply(it.def.icon).elements }
+            match?.let { elements += it.def.icon(frame.identity, frame.fill) }
         } else {
             // A special headquarters is named inside the frame in place of an icon.
             val name = labels[TextField.SPECIAL_HEADQUARTERS]

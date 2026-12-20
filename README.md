@@ -96,7 +96,17 @@ The OSM overlays read the public [OpenStreetMap Shortbread vector tiles](https:/
 
 The 3D view takes elevation from [Mapzen Terrain Tiles and source contributors](https://registry.opendata.aws/terrain-tiles/). Its bundled Mount Rainier preview uses imagery from [USDA and USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). The license of the bundled MapLibre GL JS 5.24.0 is in `app/src/main/assets/terrain/MAPLIBRE-LICENSE.txt`.
 
-Mission diagrams are stored on the device as one GeoJSON file per mission. The symbol set is a working set of about 130 symbols from MIL-STD-2525C. Symbol shapes were checked against [milsymbol](https://github.com/spatialillusions/milsymbol), an open source implementation of the standard.
+Mission diagrams are stored on the device as one GeoJSON file per mission. The symbol list holds the point symbol tables of MIL-STD-2525C, about 1,240 symbols.
+
+### Symbol data
+
+The symbol icons and names are generated from [milsymbol](https://github.com/spatialillusions/milsymbol) and [mil-std-2525](https://github.com/spatialillusions/mil-std-2525) by Måns Beckman, both MIT licensed. The generated file is checked in at `app/src/main/resources/org/gridfield/app/symbology/symbols.tsv`, so building the app needs neither Node.js nor those packages. To regenerate it after changing the pinned versions in `tools/symbols/package.json`:
+
+```sh
+cd tools/symbols
+npm ci
+npm run generate
+```
 
 ## Offline
 
@@ -106,4 +116,4 @@ The app queries map services with the map viewport while the relevant layers are
 
 ## License
 
-GridField is released under the [MIT License](LICENSE). Map data and imagery belong to their providers and are credited on the map.
+GridField is released under the [MIT License](LICENSE). Map data and imagery belong to their providers and are credited on the map. Notices for bundled third party work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

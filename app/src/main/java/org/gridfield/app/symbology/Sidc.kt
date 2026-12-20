@@ -118,6 +118,7 @@ class Sidc private constructor(val code: String) {
     val isWarfighting get() = scheme == WARFIGHTING
     val isTacticalGraphic get() = scheme == TACTICAL_GRAPHIC
     val isStability get() = scheme == STABILITY
+    val isSignals get() = scheme == SIGNALS
 
     /** Position 12 names an echelon unless position 11 marks an installation or mobility. */
     val echelon: Echelon?
@@ -178,6 +179,8 @@ class Sidc private constructor(val code: String) {
         const val WARFIGHTING = 'S'
         const val TACTICAL_GRAPHIC = 'G'
         const val STABILITY = 'O'
+        const val EMERGENCY = 'E'
+        const val SIGNALS = 'I'
         const val LENGTH = 15
 
         // Keyed by headquarters, task force, feint or dummy.

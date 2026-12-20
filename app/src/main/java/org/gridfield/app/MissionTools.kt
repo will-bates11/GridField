@@ -347,6 +347,8 @@ internal class MissionTools(
         var category = 0
         var choice = 0
         var custom: Sidc? = null
+        // Narrows the symbol list, which runs to hundreds of entries in some categories.
+        var filter = ""
         var loading = true
 
         val (scroll, content) = form()
@@ -387,7 +389,14 @@ internal class MissionTools(
         // Towed arrays belong to ships and submarines, which the picker does not offer them for.
         val mobilities = Mobility.entries.filter { it.code.startsWith("M") }
 
-        fun selected() = categories[category].second[choice]
+        fun entries(): List<Choice> {
+            val all = categories[category].second
+            val words = filter.trim().split(' ').filter(String::isNotEmpty)
+            if (words.isEmpty()) return all
+            // With nothing matching, the whole list is better than an empty one.
+            return all.filter { entry -> words.all { entry.name.contains(it, ignoreCase = true) } }.ifEmpty { all }
+        }
+        fun selected() = entries().let { it.getOrNull(choice) ?: it.first() }
         fun base() = custom ?: selected().code(affiliation)
         fun isEquipment() = base().isGroundEquipment
         // A typed equipment code is not a unit: its positions 11 and 12 hold mobility.
@@ -417,7 +426,7 @@ internal class MissionTools(
 
         lateinit var symbolPicker: Spinner
         fun symbolAdapter(): ArrayAdapter<String> {
-            val entries = categories[category].second
+            val entries = entries()
             return object : ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, entries.map { it.name }) {
                 private fun decorate(row: View, position: Int): View {
                     val text = row as TextView
@@ -438,15 +447,34 @@ internal class MissionTools(
             }.apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         }
 
+        val search = input("Search this category", null, 40)
         val categoryPicker = spinner(categories.map { it.first }, "Symbol category") { position ->
             if (position != category) {
                 category = position
                 choice = 0
                 custom = null
-                symbolPicker.adapter = symbolAdapter()
+                // Clearing the text reloads the list through its watcher.
+                if (filter.isEmpty()) symbolPicker.adapter = symbolAdapter() else search.setText("")
                 update()
             }
         }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val text = s?.toString().orEmpty()
+                if (text == filter) return
+                // The symbol in use stays selected when the narrower list still holds it.
+                val current = if (custom == null) selected() else null
+                filter = text
+                val index = entries().indexOf(current)
+                if (index < 0 && text.isNotBlank()) custom = null
+                choice = index.coerceAtLeast(0)
+                symbolPicker.adapter = symbolAdapter()
+                symbolPicker.setSelection(choice)
+                update()
+            }
+        })
         symbolPicker = spinner(emptyList(), "Symbol") { position ->
             if (position != choice) {
                 choice = position
@@ -523,6 +551,7 @@ internal class MissionTools(
         content.addView(label("Category"))
         content.addView(categoryPicker, LinearLayout.LayoutParams(-1, px(50)))
         content.addView(label("Symbol"))
+        content.addView(search)
         content.addView(symbolPicker, LinearLayout.LayoutParams(-1, px(56)))
         unitSection.addView(label("Echelon"))
         unitSection.addView(echelonPicker, LinearLayout.LayoutParams(-1, px(50)))

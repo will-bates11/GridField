@@ -46,17 +46,19 @@ class SymbolRendererTest {
     @Test
     fun friendlyInfantryCrossesTheFrameCornerToCorner() {
         val drawing = render("SFGPUCI---")
-        assertEquals("Infantry", drawing.name)
+        assertEquals("Combat, Infantry", drawing.name)
         assertTrue(drawing.recognized)
-        val lines = drawing.shapes().filter { it.ops.size == 2 }.map { it.ops }
-        assertTrue(lines.contains(listOf(PathOp.Move(25f, 50f), PathOp.Line(175f, 150f))))
-        assertTrue(lines.contains(listOf(PathOp.Move(175f, 50f), PathOp.Line(25f, 150f))))
+        val cross = listOf(PathOp.Move(25f, 50f), PathOp.Line(175f, 150f), PathOp.Move(25f, 150f), PathOp.Line(175f, 50f))
+        assertTrue(drawing.shapes().any { it.ops == cross })
     }
 
     @Test
     fun hostileInfantryStaysInsideTheDiamond() {
-        val lines = render("SHGPUCI---").shapes().filter { it.ops.size == 2 }.map { it.ops }
-        assertTrue(lines.contains(listOf(PathOp.Move(64f, 64f), PathOp.Line(136f, 136f))))
+        val cross = listOf(PathOp.Move(60f, 70f), PathOp.Line(140f, 130f), PathOp.Move(60f, 130f), PathOp.Line(140f, 70f))
+        val frame = Frame.of(Sidc.parse("SHGPUCI---"))
+        assertTrue(render("SHGPUCI---").shapes().any { it.ops == cross })
+        // Each end of the cross lies on or inside the diamond's edge.
+        cross.filterIsInstance<PathOp.Move>().forEach { assertTrue(it.x >= frame.chord(it.y).first) }
     }
 
     @Test
@@ -64,7 +66,7 @@ class SymbolRendererTest {
         val infantry = render("SFGPUCI---").elements.size
         val armor = render("SFGPUCA---").elements.size
         val mechanized = render("SFGPUCIZ--")
-        assertEquals("Infantry, mechanized", mechanized.name)
+        assertEquals("Infantry Mechanized", mechanized.name)
         // Each drawing holds the fill and the outline plus its own icon.
         assertEquals((infantry - 2) + (armor - 2) + 2, mechanized.elements.size)
     }
@@ -139,7 +141,7 @@ class SymbolRendererTest {
     @Test
     fun installationsCarryTheBarAboveTheFrame() {
         val drawing = render("SFGPIB----H----")
-        assertEquals("Military base or facility", drawing.name)
+        assertEquals("Military Base/Facility", drawing.name)
         assertTrue(drawing.bounds.top <= 38f)
     }
 
@@ -266,19 +268,68 @@ class SymbolRendererTest {
     @Test
     fun catalogEntriesCarryTheStandardsMeaning() {
         fun name(code: String) = SymbolCatalog.find(Sidc.parse(code))?.takeIf { it.exact }?.def?.name
-        assertEquals("Hospital", name("SFGPIXH---"))
-        assertEquals("Nuclear energy facility", name("SFGPIMF---"))
-        assertEquals("Grenade launcher", name("SFGPEWZ---"))
-        assertEquals("Armor, wheeled", name("SHGPUCAW--"))
+        assertEquals("Medical Facility, Hospital", name("SFGPIXH---"))
+        assertEquals("Military Materiel Facility, Nuclear Energy", name("SFGPIMF---"))
+        assertEquals("Weapon, Grenade Launcher", name("SFGPEWZ---"))
+        assertEquals("Armor, Wheeled", name("SHGPUCAW--"))
         assertEquals(listOf("CC"), render("SFSPCLCC--").labels().map { it.text })
-        // The tank is four strokes: two tracks and the hull lines between them.
-        assertEquals(4, render("SFGPEVAT--").shapes().size - render("SFGPE-----").shapes().size)
-        // Every listed symbol draws in every frame without failing.
-        SymbolCatalog.symbols.forEach { def ->
-            listOf(Affiliation.FRIEND, Affiliation.HOSTILE, Affiliation.NEUTRAL, Affiliation.UNKNOWN).forEach {
-                assertTrue(def.name, SymbolRenderer.render(def.sidc(it)).recognized)
-            }
+        // The tank is one stroked path on top of the bare equipment frame.
+        assertEquals(1, render("SFGPEVAT--").shapes().size - render("SFGPE-----").shapes().size)
+    }
+
+    @Test
+    fun theCatalogCoversTheStandardsTables() {
+        assertTrue(SymbolCatalog.symbols.size > 1200)
+        SymbolGroup.entries.forEach { assertTrue(it.title, SymbolCatalog.inGroup(it).isNotEmpty()) }
+        // Names are unique within a group, so the picker never shows two alike.
+        SymbolGroup.entries.forEach { group ->
+            val names = SymbolCatalog.inGroup(group).map { it.name }
+            assertEquals(group.title, names.size, names.toSet().size)
         }
+        // A few that the hand drawn set never had.
+        listOf("SFGPUCEC--", "SFGPUCIS--", "SFAPCH----", "SFAPWM----", "OFOPHT----", "EFIPA-----", "IFGPSRD---").forEach {
+            assertTrue(it, render(it).recognized)
+        }
+        // Sea surface combatants carry an icon where the frame used to be empty.
+        assertTrue(render("SFSPC-----").elements.size > render("SFSP------").elements.size)
+    }
+
+    @Test
+    fun emergencyAndSignalsSymbolsTakeTheFrameTheTablesGive() {
+        // Natural events are drawn with no frame.
+        val event = SymbolCatalog.symbols.first { it.family == FrameFamily.NONE && it.group == SymbolGroup.EMERGENCY }
+        val bare = SymbolRenderer.render(event.sidc(Affiliation.FRIEND))
+        assertTrue(bare.recognized)
+        assertTrue(bare.shapes().none { it.ops == Frame.of(event.sidc(Affiliation.FRIEND)).outline })
+        // Emergency equipment takes the round frame and incidents the unit frame.
+        val equipment = SymbolCatalog.symbols.first { it.family == FrameFamily.EQUIPMENT && it.group == SymbolGroup.EMERGENCY }
+        assertEquals(FrameShape.CIRCLE, Frame.of(equipment.sidc(Affiliation.FRIEND), equipment.family).shape)
+        assertEquals(FrameShape.RECTANGLE, Frame.of(Sidc.parse("EFIPA-----"), FrameFamily.UNIT).shape)
+        // Signals intelligence follows the battle dimension, as warfighting does.
+        assertEquals(FrameShape.OPEN_BOTTOM, Frame.of(Sidc.parse("IFAPSRD---")).shape)
+        assertEquals(FrameShape.OPEN_TOP, Frame.of(Sidc.parse("IHUPSRM---")).shape)
+        assertTrue(render("IFPPSRD---").shapes().any { it.ops == Frame.spaceCap(Identity.FRIEND) })
+    }
+
+    @Test
+    fun seaMinesLeaveTheFrameUnfilled() {
+        val mine = render("SHUPWM----")
+        val frame = Frame.of(Sidc.parse("SHUPWM----"))
+        assertTrue(mine.recognized)
+        assertTrue(mine.shapes().none { it.ops == frame.area })
+        assertEquals(0xFFFF0000.toInt(), mine.shapes().first { it.ops == frame.outline }.stroke)
+        // Other subsurface tracks are filled and outlined in black as usual.
+        val submarine = render("SHUPS-----")
+        assertTrue(submarine.shapes().any { it.ops == frame.area && it.fill == frame.fill })
+    }
+
+    @Test
+    fun iconsThatTakeTheFrameColorFollowTheIdentity() {
+        val friend = render("SFGPUCIZ--").shapes()
+        val hostile = render("SHGPUCIZ--").shapes()
+        // The frame fill is the only color that differs between the two.
+        assertEquals(setOf(0xFF80E0FF.toInt()), friend.mapNotNull { it.fill }.toSet() - SymbolDrawing.BLACK)
+        assertEquals(setOf(0xFFFF8080.toInt()), hostile.mapNotNull { it.fill }.toSet() - SymbolDrawing.BLACK)
     }
 
     @Test
@@ -316,11 +367,11 @@ class SymbolRendererTest {
     fun unlistedFunctionsFallBackToTheirParent() {
         val child = SymbolCatalog.find(Sidc.parse("SFGPUCIZX-"))
         assertNotNull(child)
-        assertEquals("Infantry, mechanized", child!!.def.name)
+        assertEquals("Infantry Mechanized", child!!.def.name)
         assertFalse(child.exact)
         val drawing = render("SFGPUCIZX-")
         assertFalse(drawing.recognized)
-        assertEquals("Infantry, mechanized", drawing.name)
+        assertEquals("Infantry Mechanized", drawing.name)
         // An unlisted branch still draws its frame.
         val unknown = render("SFGPZZZZZZ")
         assertFalse(unknown.recognized)

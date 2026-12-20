@@ -1,0 +1,13 @@
+{
+  "name": "gridfield-symbol-data",
+  "private": true,
+  "description": "Generates the MIL-STD-2525C icon data bundled with the app.",
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "devDependencies": {
+    "mil-std-2525": "0.2.8",
+    "milsymbol": "3.0.6"
+  }
+}

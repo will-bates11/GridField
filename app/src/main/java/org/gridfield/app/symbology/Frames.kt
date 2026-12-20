@@ -54,16 +54,38 @@ class Frame(
             Identity.UNKNOWN to 0xFFFFFF80.toInt()
         )
 
-        fun of(sidc: Sidc): Frame {
+        /**
+         * [family] is the frame set the symbol tables give for the code. The
+         * warfighting scheme does not need it, as its battle dimension decides.
+         */
+        /** The outline colors of a sea mine's unfilled frame. */
+        fun mineOutline(identity: Identity): Int = when (identity) {
+            Identity.FRIEND -> 0xFF00FFFF.toInt()
+            Identity.HOSTILE -> 0xFFFF0000.toInt()
+            Identity.NEUTRAL -> 0xFF00FF00.toInt()
+            Identity.UNKNOWN -> 0xFFFFFF00.toInt()
+        }
+
+        fun of(sidc: Sidc, family: FrameFamily? = null): Frame {
             // Joker and faker are friendly tracks acting as hostile for an exercise.
             // The standard draws them in the friendly frame with the hostile color.
             val disguised = sidc.affiliation == Affiliation.JOKER || sidc.affiliation == Affiliation.FAKER
             val identity = if (disguised) Identity.FRIEND else sidc.affiliation.identity
-            return shaped(sidc, identity).let { if (disguised) it.filledAs(Identity.HOSTILE) else it }
+            return shaped(sidc, identity, family).let { if (disguised) it.filledAs(Identity.HOSTILE) else it }
         }
 
-        private fun shaped(sidc: Sidc, identity: Identity): Frame {
-            val dimension = if (sidc.isWarfighting) sidc.dimension else Dimension.GROUND
+        private fun shaped(sidc: Sidc, identity: Identity, family: FrameFamily?): Frame {
+            // Emergency management symbols mix units and equipment within one
+            // category, so only the tables can say which frame each one takes.
+            if (!sidc.isWarfighting && family != null) {
+                return when (family) {
+                    FrameFamily.AIR -> openBottom(identity)
+                    FrameFamily.SUBSURFACE, FrameFamily.MINE -> openTop(identity)
+                    FrameFamily.EQUIPMENT -> closed(identity, round = true)
+                    FrameFamily.UNIT, FrameFamily.NONE -> closed(identity, round = false)
+                }
+            }
+            val dimension = if (sidc.isWarfighting || sidc.isSignals) sidc.dimension else Dimension.GROUND
             return when (dimension) {
 
                 Dimension.AIR, Dimension.SPACE -> openBottom(identity)

@@ -172,7 +172,7 @@ The pencil at the lower left opens the drawing tools. Each mission or course of 
 Choose the symbol tool and tap the map. Then pick:
 
 - **Affiliation**: friend, hostile, neutral, or unknown.
-- **Category and symbol**: ground units, ground equipment, installations, air, sea surface, subsurface, special operations, and activities. Control points such as checkpoints and contact points are in the last category.
+- **Category and symbol**: ground units, ground equipment, installations, air, space, sea surface, subsurface, special operations, stability operations, emergency management, and signals intelligence. Control points such as checkpoints and contact points are in the last category. Some categories hold hundreds of symbols, so type a word or two in **Search this category** to narrow the list, such as "mortar" or "engineer bridge".
 
 - **For units**: echelon, headquarters, task force, and feint or dummy.
 - **For ground equipment**: a mobility indicator under the frame, such as wheeled, tracked, towed, or rail.
@@ -258,7 +258,7 @@ Cached map data can be evicted when the cache fills, and a fresh installation ha
 - Street detail, addresses, and landmarks depend on what OpenStreetMap has mapped at that place.
 - Satellite detail depends on the imagery available at that place. In the 3D view at the closest zoom, the ground nearest the camera is softer than the middle of the view.
 - Parcels are available only in the three areas listed under [Overlays](#overlays).
-- The military symbols are a working set of about 130 from MIL-STD-2525C, not the whole standard. A typed code that is not in the set draws as its nearest listed parent and is marked as not recognized.
+- The symbol list holds the point symbol tables of MIL-STD-2525C, about 1,240 symbols. A typed code that is not in the tables draws as its nearest listed parent and is marked as not recognized. Lines and areas are limited to the shapes listed under [Lines, arrows, and areas](#lines-arrows-and-areas).
 
 ## Privacy
 
