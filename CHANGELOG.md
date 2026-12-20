@@ -4,6 +4,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.11] - 2026-12-19
+
 ### Added
 
 - Fire support lines and areas (FSCL, CFL, NFL, RFL, NFA, RFA, FFA) can carry an effective date-time group, with an end time if the period has one. It is shown under the label and saved in the mission file.
@@ -130,7 +132,8 @@ First public release.
 - KML, KMZ, and GeoJSON import.
 - Cached basemap tiles, vector tiles, and parcel responses for offline use.
 
-[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.10...HEAD
+[Unreleased]: https://github.com/will-bates11/GridField/compare/v1.11...HEAD
+[1.11]: https://github.com/will-bates11/GridField/compare/v1.10...v1.11
 [1.10]: https://github.com/will-bates11/GridField/compare/v1.9...v1.10
 [1.9]: https://github.com/will-bates11/GridField/compare/v1.8.1...v1.9
 
