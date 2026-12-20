@@ -6,7 +6,8 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ### Changed
 
-- The 3D view loads satellite imagery past level 19 where the imagery service has it, so the closest zoom levels are sharper in those places. Elsewhere the view keeps showing the deepest imagery available, as before.
+- The Satellite basemap loads imagery past level 19 where the imagery service has it, in both 2D and 3D, so the closest zoom levels are sharper in those places. Elsewhere the map keeps showing the deepest imagery available, as before.
+
 - The 3D view redraws far less of the terrain while the map moves. Street names are now drawn above the grid and overlays instead of beneath them.
 
 

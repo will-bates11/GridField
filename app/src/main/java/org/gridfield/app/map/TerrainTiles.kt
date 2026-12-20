@@ -82,7 +82,7 @@ internal class TerrainTiles(context: Context) {
                         }
                         "street-vector" -> streetTile(tile)
                         "dem" -> download("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${tile.z}/${tile.x}/${tile.y}.png")
-                        "satellite" -> if (tile.z > BaseMap.SATELLITE.source.maximumZoomLevel) deepImagery(tile)
+                        "satellite" -> if (tile.z > BaseMap.STANDARD_IMAGERY_ZOOM) deepImagery(tile)
                             else download(imageryUrl(tile))
                         "street", "topo" -> {
                             val base = BaseMap.valueOf(layer.uppercase(java.util.Locale.ROOT))
@@ -118,7 +118,7 @@ internal class TerrainTiles(context: Context) {
      * and the map then keeps the deepest level that does exist.
      */
     private fun deepImagery(tile: Tile): WebResourceResponse {
-        val first = BaseMap.SATELLITE.source.maximumZoomLevel + 1
+        val first = BaseMap.STANDARD_IMAGERY_ZOOM + 1
         // Settle the shallowest levels first: one answer there covers every tile below it.
         for (z in first..tile.z) {
             val shift = tile.z - z
@@ -127,7 +127,8 @@ internal class TerrainTiles(context: Context) {
             if (z < tile.z && imageryFound.covers(step.z, step.x, step.y, step.z)) continue
             val result = synchronized(imageryLocks[(step.x * 31 + step.y) and 15]) {
                 if (imageryGaps.covers(step.z, step.x, step.y, first)) Fetched.Absent
-                else load("${imageryUrl(step)}?blankTile=false")
+                else load(imageryUrl(step))
+
             }
             when (result) {
                 is Fetched.Data -> {
