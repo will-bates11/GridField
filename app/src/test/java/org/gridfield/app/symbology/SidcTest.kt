@@ -108,6 +108,21 @@ class SidcTest {
     }
 
     @Test
+    fun readsAndWritesCountryAndOrderOfBattle() {
+        val plain = Sidc.parse("SFGPUCI----D---")
+        assertEquals("", plain.country)
+        assertNull(plain.orderOfBattle)
+        val tagged = plain.withCountry("us").withOrderOfBattle(OrderOfBattle.GROUND)
+        assertEquals("SFGPUCI----DUSG", tagged.code)
+        assertEquals("US", tagged.country)
+        assertEquals(OrderOfBattle.GROUND, tagged.orderOfBattle)
+        assertEquals("SFGPUCI----D---", tagged.withCountry("").withOrderOfBattle(null).code)
+        // Anything but two letters is not a country code.
+        assertEquals("SFGPUCI----D---", plain.withCountry("U1").code)
+        assertEquals("SFGPUCI----D---", plain.withCountry("USA").code)
+    }
+
+    @Test
     fun buildsCodesFromTheirParts() {
 
         assertEquals("SNAPMFF--------", Sidc.of('S', Affiliation.NEUTRAL, 'A', Status.PRESENT, "MFF").code)

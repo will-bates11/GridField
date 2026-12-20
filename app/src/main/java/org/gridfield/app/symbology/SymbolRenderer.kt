@@ -1,5 +1,27 @@
 package org.gridfield.app.symbology
 
+/** The other text fields of the standard, by their field letter. */
+enum class TextField(val key: String, val letter: String, val title: String, val limit: Int) {
+    DATE_TIME("dateTime", "W", "Date-time group, such as 191400ZDEC26", 16),
+    REINFORCED("reinforced", "F", "Reinforced or reduced", 2),
+    STAFF_COMMENTS("staffComments", "G", "Staff comments", 20),
+    TYPE("type", "V", "Type of equipment, such as M1A2", 24),
+    ALTITUDE("altitudeDepth", "X", "Altitude or depth", 14),
+    LOCATION("location", "Y", "Location", 19),
+    SPEED("speed", "Z", "Speed", 8),
+    EVALUATION("evaluationRating", "J", "Evaluation rating, such as B2", 2),
+    EFFECTIVENESS("combatEffectiveness", "K", "Combat effectiveness", 5),
+    SIGNATURE("signatureEquipment", "L", "Signature equipment (!)", 1),
+    HOSTILE("hostile", "N", "Hostile equipment (ENY)", 3),
+    IFF("iffSif", "P", "IFF or SIF", 5),
+    SPECIAL_HEADQUARTERS("specialHeadquarters", "AA", "Special headquarters, drawn in the frame", 9);
+
+    companion object {
+        /** The stored values of [REINFORCED] and how each is drawn. */
+        val REINFORCED_MARKS = mapOf("+" to "(+)", "-" to "(-)", "+-" to "(\u00B1)")
+    }
+}
+
 /** The text modifiers shown around a symbol. Field letters are the standard's. */
 data class SymbolLabels(
     /** Field T, unique designation, at the lower left. */
@@ -9,8 +31,11 @@ data class SymbolLabels(
     /** Field C, quantity of equipment, above the frame. */
     val quantity: String = "",
     /** Field H, additional information, at the right. */
-    val additionalInfo: String = ""
-)
+    val additionalInfo: String = "",
+    val more: Map<TextField, String> = emptyMap()
+) {
+    operator fun get(field: TextField): String = more[field]?.trim().orEmpty()
+}
 
 /**
  * Turns a symbol code into vector elements: frame, fill, function icon, and
@@ -21,10 +46,9 @@ object SymbolRenderer {
 
     private const val BLACK = SymbolDrawing.BLACK
     private const val LABEL_SIZE = 28f
-    private const val CAPABLE = 0xFF00C000.toInt()
-    private const val AT_CAPACITY = 0xFF4060FF.toInt()
-    private val NUMBERED_INSIDE = setOf("GGPPC--", "GGPPD--")
-
+    private const val CAPABLE = 0xFF00FF00.toInt()
+    private const val AT_CAPACITY = 0xFF00B4F0.toInt()
+    private const val ROW_PITCH = 32f
 
     fun render(sidc: Sidc, labels: SymbolLabels = SymbolLabels()): SymbolDrawing {
         if (sidc.isTacticalGraphic) {
@@ -44,7 +68,18 @@ object SymbolRenderer {
             elements += Element.Shape(Frame.spaceCap(frame.identity), fill = BLACK)
         }
         elements += Element.Shape(frame.outline, stroke = BLACK, dashed = uncertain)
-        match?.let { elements += IconBuilder(frame).apply(it.def.icon).elements }
+        // Violent, operational, and rape activities are marked at the corners of the frame.
+        if (sidc.isStability && sidc.dimensionCode in "VOR") {
+            elements += Element.Shape(activityCorners(frame.identity), fill = BLACK)
+        }
+        if (labels[TextField.SPECIAL_HEADQUARTERS].isEmpty()) {
+            match?.let { elements += IconBuilder(frame).apply(it.def.icon).elements }
+        } else {
+            // A special headquarters is named inside the frame in place of an icon.
+            val name = labels[TextField.SPECIAL_HEADQUARTERS]
+            val size = when { name.length <= 2 -> 42f; name.length == 3 -> 36f; name.length <= 5 -> 28f; else -> 20f }
+            elements += Element.Label(name, 100f, 100f + size * 0.35f, size)
+        }
 
         val box = frame.box
         var top = box.top
@@ -97,8 +132,16 @@ object SymbolRenderer {
 
         var below = box.bottom
         sidc.mobility?.let { mobility ->
-            elements += mobilityMarks(mobility, below + 8f)
-            below += 32f
+            // Marks with raised ends or wheels on the axle start lower so they clear the frame.
+            val drop = when (mobility) {
+                Mobility.OVER_SNOW, Mobility.SLED -> 19f
+                Mobility.TOWED, Mobility.TOWED_ARRAY_SHORT, Mobility.TOWED_ARRAY_LONG -> 8f
+                Mobility.PACK_ANIMALS -> 6f
+                else -> 3f
+            }
+            val marks = mobilityMarks(mobility, below + drop)
+            elements += marks
+            below = checkNotNull(SymbolDrawing.boundsOf(marks)).bottom
         }
         // Fully capable and full to capacity have no mark of their own. The standard's
         // alternative display for condition is a colored bar under the frame.
@@ -108,8 +151,8 @@ object SymbolRenderer {
             else -> null
         }
         condition?.let {
-            elements += Element.Shape(path { rect(box.left, below + 6f, box.right, below + 18f) },
-                fill = it, stroke = BLACK, strokeWidth = 2f)
+            elements += Element.Shape(path { rect(box.left, below + 6f, box.right, below + 24f) },
+                fill = it, stroke = BLACK, strokeWidth = 3f)
         }
 
         // Exercise tracks carry a letter beside the frame: J and K for joker
@@ -126,15 +169,34 @@ object SymbolRenderer {
         if (labels.quantity.isNotBlank()) {
             elements += Element.Label(labels.quantity.trim(), 100f, top - 8f, LABEL_SIZE)
         }
-        if (labels.designation.isNotBlank()) {
-            elements += Element.Label(labels.designation.trim(), box.left - 8f, box.bottom, LABEL_SIZE, TextAnchor.END)
+        // The standard stacks the text fields in five rows on each side of the frame.
+        fun joined(vararg parts: String) = parts.map(String::trim).filter(String::isNotEmpty).joinToString("/")
+        val country = sidc.country
+        val left = listOf(
+            labels[TextField.DATE_TIME],
+            joined(labels[TextField.ALTITUDE], labels[TextField.LOCATION]),
+            labels[TextField.TYPE],
+            labels.designation.trim(),
+            labels[TextField.SPEED]
+        )
+        val right = listOf(
+            listOf(TextField.REINFORCED_MARKS[labels[TextField.REINFORCED]].orEmpty(), country)
+                .filter(String::isNotEmpty).joinToString(" "),
+            labels[TextField.STAFF_COMMENTS],
+            labels.additionalInfo.trim(),
+            labels.higherFormation.trim(),
+            joined(labels[TextField.EVALUATION], labels[TextField.EFFECTIVENESS], labels[TextField.SIGNATURE],
+                labels[TextField.HOSTILE], labels[TextField.IFF])
+        )
+        left.forEachIndexed { row, text ->
+            if (text.isNotEmpty()) {
+                elements += Element.Label(text, box.left - 8f, rowBaseline(row), LABEL_SIZE, TextAnchor.END)
+            }
         }
-        if (labels.higherFormation.isNotBlank()) {
-            elements += Element.Label(labels.higherFormation.trim(), box.right + 8f, box.bottom, LABEL_SIZE,
-                TextAnchor.START)
-        }
-        if (labels.additionalInfo.isNotBlank()) {
-            elements += Element.Label(labels.additionalInfo.trim(), box.right + 8f, 108f, LABEL_SIZE, TextAnchor.START)
+        right.forEachIndexed { row, text ->
+            // The first row moves over when an exercise letter already sits beside the frame.
+            val x = box.right + 8f + if (row == 0 && marker != null) 30f else 0f
+            if (text.isNotEmpty()) elements += Element.Label(text, x, rowBaseline(row), LABEL_SIZE, TextAnchor.START)
         }
 
         return SymbolDrawing(
@@ -150,61 +212,65 @@ object SymbolRenderer {
 
     /**
      * Most control points are a box holding the abbreviation, with a tip that
-     * sits on the location. A contact point is the same box holding its number.
-     * A coordination point is a crossed circle, a decision point is a star
-     * holding its number, and a point target is a cross.
+     * sits on the location. A contact point is a box on a stem holding its
+     * number. A coordination point is a crossed circle, a decision point is a
+     * star holding its number, and a point target is a cross.
      */
     private fun controlPoint(sidc: Sidc, measure: ControlMeasure?, labels: SymbolLabels): SymbolDrawing {
         val color = ControlMeasures.color(sidc.affiliation.identity)
         val elements = mutableListOf<Element>()
         val frame: Bounds
-        val anchorY: Float
-        if (measure?.key == "FPTS---") {
-            elements += Element.Shape(path {
-                move(100f, 60f); line(100f, 140f)
-                move(60f, 100f); line(140f, 100f)
-            }, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
-            frame = Bounds(60f, 60f, 140f, 140f)
-            anchorY = 100f
-        } else if (measure?.key == "GGPPO--") {
-            val ring = path { circle(100f, 100f, 42f) }
-            elements += Element.Shape(ring, fill = SymbolDrawing.WHITE)
-            elements += Element.Shape(ring, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
-            elements += Element.Shape(path {
-                move(70.3f, 70.3f); line(129.7f, 129.7f)
-                move(129.7f, 70.3f); line(70.3f, 129.7f)
-            }, stroke = color, strokeWidth = 5f)
-            frame = Bounds(58f, 58f, 142f, 142f)
-            anchorY = 100f
-        } else if (measure?.key == "GGPPD--") {
-            val star = path {
-                // Five points on a 60 unit circle, joined through an inner ring of 26.
-                polyline(100f, 40f, 115.3f, 79f, 157.1f, 81.5f, 124.7f, 108f, 135.3f, 148.5f,
-                    100f, 126f, 64.7f, 148.5f, 75.3f, 108f, 42.9f, 81.5f, 84.7f, 79f).close()
-            }
-            elements += Element.Shape(star, fill = SymbolDrawing.WHITE)
-            elements += Element.Shape(star, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
-            inside(labels.designation, 110f)?.let { elements += it.copy(color = color) }
-            frame = Bounds(42f, 40f, 158f, 149f)
-            anchorY = 100f
-        } else if (measure?.key == "GGPPC--") {
-            val outline = path { polyline(55f, 40f, 145f, 40f, 145f, 105f, 100f, 160f, 55f, 105f).close() }
-            elements += Element.Shape(outline, fill = SymbolDrawing.WHITE)
-            elements += Element.Shape(outline, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
-            inside(labels.designation, 86f)?.let { elements += it.copy(color = color) }
-            frame = Bounds(55f, 40f, 145f, 160f)
-            anchorY = 160f
-        } else {
-            val outline = path { polyline(55f, 40f, 145f, 40f, 145f, 105f, 100f, 160f, 55f, 105f).close() }
-            elements += Element.Shape(outline, fill = SymbolDrawing.WHITE)
-            elements += Element.Shape(outline, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
-            val text = measure?.abbreviation.orEmpty()
-            val size = if (text.length <= 2) 38f else 30f
-            elements += Element.Label(text, 100f, 72f + size * 0.35f, size, color = color)
-            frame = Bounds(55f, 40f, 145f, 160f)
-            anchorY = 160f
+        var anchorY = 100f
+        var beside = true
+        fun outlined(shape: List<PathOp>) {
+            elements += Element.Shape(shape, fill = SymbolDrawing.WHITE)
+            elements += Element.Shape(shape, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
         }
-        if (labels.designation.isNotBlank() && measure?.key !in NUMBERED_INSIDE) {
+        when (measure?.key) {
+            "FPTS---" -> {
+                elements += Element.Shape(path {
+                    move(100f, 50f); line(100f, 150f)
+                    move(50f, 100f); line(150f, 100f)
+                }, stroke = color, strokeWidth = 5f, dashed = sidc.anticipated)
+                frame = Bounds(60f, 50f, 112f, 150f)
+            }
+            "GGPPO--" -> {
+                outlined(path { circle(100f, 100f, 50f) })
+                elements += Element.Shape(path {
+                    move(65f, 65f); line(135f, 135f)
+                    move(135f, 65f); line(65f, 135f)
+                }, stroke = color, strokeWidth = 5f)
+                frame = Bounds(50f, 50f, 150f, 150f)
+                // The standard gives a coordination point no text.
+                beside = false
+            }
+            "GGPPD--" -> {
+                outlined(path {
+                    polyline(100f, 25.6f, 117.1f, 76.5f, 170.8f, 77f, 127.6f, 109f, 143.7f, 160.2f,
+                        100f, 129f, 56.3f, 160.2f, 72.4f, 109f, 29.2f, 77f, 82.9f, 76.5f).close()
+                })
+                inside(labels.designation, 115f)?.let { elements += it.copy(color = color) }
+                frame = Bounds(29f, 25f, 171f, 161f)
+                beside = false
+            }
+            "GGPPC--" -> {
+                outlined(path { rect(55f, 50f, 145f, 125f) })
+                elements += Element.Shape(path { move(100f, 125f); line(100f, 160f) }, stroke = color, strokeWidth = 5f)
+                inside(labels.designation, 99f)?.let { elements += it.copy(color = color) }
+                frame = Bounds(55f, 50f, 145f, 160f)
+                anchorY = 160f
+                beside = false
+            }
+            else -> {
+                outlined(path { polyline(55f, 40f, 145f, 40f, 145f, 105f, 100f, 160f, 55f, 105f).close() })
+                val text = measure?.abbreviation.orEmpty()
+                val size = if (text.length <= 2) 38f else 30f
+                elements += Element.Label(text, 100f, 72f + size * 0.35f, size, color = color)
+                frame = Bounds(55f, 40f, 145f, 160f)
+                anchorY = 160f
+            }
+        }
+        if (beside && labels.designation.isNotBlank()) {
             elements += Element.Label(labels.designation.trim(), frame.right + 8f, 82f, LABEL_SIZE, TextAnchor.START)
         }
         return SymbolDrawing(elements, checkNotNull(SymbolDrawing.boundsOf(elements)), 100f, anchorY, frame,
@@ -218,72 +284,86 @@ object SymbolRenderer {
         return Element.Label(value, 100f, baseline, if (value.length <= 2) 34f else 20f)
     }
 
-    /** Mobility marks sit under the frame with their top at [top]. */
+    private fun rowBaseline(row: Int) = 100f + (row - 2) * ROW_PITCH + 10f
+
+    /** The four filled marks at the corners of an activity's frame. */
+    private fun activityCorners(identity: Identity): List<PathOp> = path {
+        fun square(x: Float, y: Float) = rect(x, y, x + 15f, y + 15f)
+        fun diamond(cx: Float, cy: Float) =
+            polyline(cx, cy - 10.6f, cx + 10.6f, cy, cx, cy + 10.6f, cx - 10.6f, cy).close()
+        when (identity) {
+            Identity.FRIEND -> { square(25f, 50f); square(160f, 50f); square(25f, 135f); square(160f, 135f) }
+            Identity.NEUTRAL -> { square(45f, 45f); square(140f, 45f); square(45f, 140f); square(140f, 140f) }
+            Identity.HOSTILE -> { diamond(100f, 38.6f); diamond(38.6f, 100f); diamond(161.4f, 100f); diamond(100f, 161.4f) }
+            Identity.UNKNOWN -> { square(92.5f, 31.5f); square(31.5f, 92.5f); square(152.5f, 92.5f); square(92.5f, 153.5f) }
+        }
+    }
+
+    /** Mobility marks hang from [top], which sits just under the frame. */
     private fun mobilityMarks(mobility: Mobility, top: Float): List<Element> {
-        val left = 55f
-        val right = 145f
         val out = mutableListOf<Element>()
         fun stroke(block: PathBuilder.() -> Unit) { out += Element.Shape(path(block), stroke = BLACK) }
-        fun wheel(x: Float, y: Float = top + 10f, r: Float = 7f) = stroke { circle(x, y, r) }
+        fun solid(block: PathBuilder.() -> Unit) { out += Element.Shape(path(block), fill = BLACK, stroke = BLACK, strokeWidth = 2f) }
+        fun wheel(x: Float, y: Float = top + 8f) = stroke { circle(x, y, 8f) }
         fun track(from: Float) = stroke {
-            move(from + 8f, top); line(right - 8f, top)
-            cubic(right + 3f, top, right + 3f, top + 16f, right - 8f, top + 16f)
-            line(from + 8f, top + 16f)
-            cubic(from - 3f, top + 16f, from - 3f, top, from + 8f, top)
+            move(from, top); line(153f, top)
+            cubic(168f, top, 168f, top + 15f, 153f, top + 15f)
+            line(from, top + 15f)
+            cubic(from - 15f, top + 15f, from - 15f, top, from, top)
             close()
         }
-        fun runner(curlLeft: Boolean, curlRight: Boolean) = stroke {
-            val base = top + 14f
-            if (curlLeft) { move(left, top); cubic(left, base, left + 4f, base, left + 14f, base) } else move(left, base)
-            if (curlRight) { line(right - 14f, base); cubic(right - 4f, base, right, base, right, top) } else line(right, base)
-        }
-        fun box(x: Float) = stroke { rect(x - 6f, top + 2f, x + 6f, top + 14f) }
+        fun square(x: Float) = solid { rect(x - 5f, top, x + 5f, top + 10f) }
+        fun diamond(x: Float) = solid { polyline(x, top, x + 5f, top + 5f, x, top + 10f, x - 5f, top + 5f).close() }
         when (mobility) {
             Mobility.WHEELED -> {
-                stroke { move(left, top); line(right, top) }
-                wheel(left + 9f); wheel(right - 9f)
+                stroke { move(53f, top); line(147f, top) }
+                wheel(58f); wheel(142f)
             }
             Mobility.CROSS_COUNTRY -> {
-                stroke { move(left, top); line(right, top) }
-                wheel(left + 9f); wheel(100f); wheel(right - 9f)
+                stroke { move(53f, top); line(147f, top) }
+                wheel(58f); wheel(100f); wheel(142f)
             }
-            Mobility.TRACKED -> track(left)
+            Mobility.TRACKED -> track(53f)
             Mobility.WHEELED_AND_TRACKED -> {
-                wheel(left + 8f, top + 8f, 8f)
-                track(left + 24f)
+                wheel(58f)
+                track(83f)
             }
             Mobility.TOWED -> {
-                stroke { move(left + 14f, top + 8f); line(right - 14f, top + 8f) }
-                wheel(left + 7f, top + 8f); wheel(right - 7f, top + 8f)
+                stroke { move(66f, top); line(134f, top) }
+                wheel(58f, top); wheel(142f, top)
             }
             Mobility.RAIL -> {
-                stroke { move(left, top); line(right, top) }
-                listOf(left + 8f, left + 24f, right - 24f, right - 8f).forEach { wheel(it) }
+                stroke { move(53f, top); line(149f, top) }
+                listOf(58f, 73f, 127f, 142f).forEach { wheel(it) }
             }
-            Mobility.OVER_SNOW -> runner(curlLeft = true, curlRight = false)
-            Mobility.SLED -> runner(curlLeft = true, curlRight = true)
-            Mobility.PACK_ANIMALS -> stroke {
-                polyline(left + 15f, top + 18f, left + 30f, top, 100f, top + 18f, right - 30f, top, right - 15f, top + 18f)
+            Mobility.OVER_SNOW -> stroke { polyline(50f, top - 10f, 60f, top, 150f, top) }
+            Mobility.SLED -> stroke {
+                move(145f, top - 15f)
+                cubic(160f, top - 15f, 160f, top, 145f, top)
+                line(55f, top)
+                cubic(40f, top, 40f, top - 15f, 55f, top - 15f)
             }
+            Mobility.PACK_ANIMALS -> stroke { polyline(80f, top + 20f, 90f, top, 100f, top + 20f, 110f, top, 120f, top + 20f) }
             Mobility.BARGE -> stroke {
-                move(left, top); cubic(left + 15f, top + 22f, right - 15f, top + 22f, right, top)
+                move(50f, top); line(150f, top)
+                cubic(150f, top + 13f, 50f, top + 13f, 50f, top)
+                close()
             }
             Mobility.AMPHIBIOUS -> stroke {
-                val step = (right - left) / 6f
-                move(left, top + 8f)
-                repeat(6) { index ->
-                    val x = left + index * step
-                    val bend = if (index % 2 == 0) top - 4f else top + 20f
-                    cubic(x + step * 0.25f, bend, x + step * 0.75f, bend, x + step, top + 8f)
+                move(65f, top + 10f)
+                repeat(7) { index ->
+                    val x = 65f + index * 10f
+                    val bend = if (index % 2 == 0) top else top + 20f
+                    cubic(x, bend, x + 10f, bend, x + 10f, top + 10f)
                 }
             }
             Mobility.TOWED_ARRAY_SHORT -> {
-                stroke { move(left + 12f, top + 8f); line(right - 12f, top + 8f) }
-                box(left + 6f); box(right - 6f)
+                stroke { move(50f, top + 5f); line(150f, top + 5f) }
+                square(55f); diamond(100f); square(145f)
             }
             Mobility.TOWED_ARRAY_LONG -> {
-                stroke { move(left + 12f, top + 8f); line(right - 12f, top + 8f) }
-                listOf(left + 6f, left + 34f, right - 34f, right - 6f).forEach { box(it) }
+                stroke { move(50f, top + 5f); line(150f, top + 5f) }
+                square(55f); diamond(75f); square(100f); diamond(125f); square(145f)
             }
         }
         return out

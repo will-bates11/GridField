@@ -3,6 +3,8 @@ package org.gridfield.app.data
 import org.gridfield.app.map.MgrsCoordinates
 import org.json.JSONArray
 import org.json.JSONObject
+import org.gridfield.app.symbology.SymbolLabels
+import org.gridfield.app.symbology.TextField
 
 internal enum class GraphicKind(val geoJsonType: String) {
     LINE("LineString"),
@@ -34,8 +36,12 @@ internal data class MissionSymbol(
     val designation: String = "",
     val higherFormation: String = "",
     val quantity: String = "",
-    val additionalInfo: String = ""
-) : MissionItem
+    val additionalInfo: String = "",
+    /** The standard's other text fields. Blank ones are left out. */
+    val more: Map<TextField, String> = emptyMap()
+) : MissionItem {
+    val labels get() = SymbolLabels(designation, higherFormation, quantity, additionalInfo, more)
+}
 
 /** A drawn line, arrow, area, or text label. [sidc] names its control measure, if it has one. */
 internal data class MissionGraphic(
@@ -43,7 +49,11 @@ internal data class MissionGraphic(
     val kind: GraphicKind,
     val points: List<Coordinate>,
     val label: String = "",
-    val sidc: String? = null
+    val sidc: String? = null,
+    /** The unit on the far side of a boundary. [label] names the unit on the near side. */
+    val otherLabel: String = "",
+    /** Width on the ground of an axis of advance, in meters. Null draws the default width. */
+    val widthMeters: Double? = null
 ) : MissionItem
 
 internal fun MissionItem.withId(id: String): MissionItem = when (this) {
@@ -72,6 +82,9 @@ internal object MissionCodec {
     private const val MAX_FEATURES = 5000
     private const val MAX_POINTS = 4000
     private const val MAX_MISSIONS = 200
+    /** The widths an axis of advance may be given, in meters. */
+    const val MIN_WIDTH = 10.0
+    const val MAX_WIDTH = 100_000.0
 
     fun encode(
         missions: List<Mission>,
@@ -94,6 +107,9 @@ internal object MissionCodec {
                             .put("higherFormation", item.higherFormation)
                             .put("quantity", item.quantity)
                             .put("additionalInfo", item.additionalInfo)
+                        val fields = JSONObject()
+                        item.more.forEach { (field, value) -> if (value.isNotBlank()) fields.put(field.key, value) }
+                        if (fields.length() > 0) properties.put("fields", fields)
                     }
                     is MissionGraphic -> {
                         anchor = item.points.first()
@@ -106,6 +122,8 @@ internal object MissionCodec {
                         properties.put("kind", item.kind.name.lowercase()).put("name", item.label)
                             .put("label", item.label)
                         item.sidc?.let { properties.put("sidc", it) }
+                        if (item.otherLabel.isNotBlank()) properties.put("otherLabel", item.otherLabel)
+                        item.widthMeters?.let { properties.put("widthMeters", it) }
                     }
                 }
                 mgrs(anchor)?.let { properties.put("mgrs", it) }
@@ -164,7 +182,12 @@ internal object MissionCodec {
                 val sidc = properties.optString("sidc").trim().uppercase().take(15)
                 if (sidc.length < 10) return@forEachIndexed
                 MissionSymbol(id, point, sidc, text(properties, "designation", 21), text(properties, "higherFormation", 21),
-                    text(properties, "quantity", 9), text(properties, "additionalInfo", 20))
+                    text(properties, "quantity", 9), text(properties, "additionalInfo", 20),
+                    properties.optJSONObject("fields")?.let { fields ->
+                        TextField.entries.mapNotNull { field ->
+                            text(fields, field.key, field.limit).takeIf(String::isNotEmpty)?.let { field to it }
+                        }.toMap()
+                    }.orEmpty())
             } else {
                 val graphic = GraphicKind.read(kind) ?: return@forEachIndexed
                 val points = when (graphic) {
@@ -175,7 +198,9 @@ internal object MissionCodec {
                 }
                 if (points.size < graphic.minimumPoints) return@forEachIndexed
                 MissionGraphic(id, graphic, points, text(properties, "label", 40),
-                    properties.optString("sidc").trim().uppercase().take(15).takeIf { it.length >= 10 })
+                    properties.optString("sidc").trim().uppercase().take(15).takeIf { it.length >= 10 },
+                    text(properties, "otherLabel", 40),
+                    properties.optDouble("widthMeters").takeIf { it in MIN_WIDTH..MAX_WIDTH })
             }
             val missionId = properties.optString("mission").take(80).ifBlank { declared.firstOrNull()?.id ?: "mission" }
             val mission = missions[missionId] ?: Mission(missionId,

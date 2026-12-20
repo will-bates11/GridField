@@ -5,9 +5,11 @@ import org.gridfield.app.data.Mission
 import org.gridfield.app.data.MissionGraphic
 import org.gridfield.app.data.MissionSymbol
 import org.gridfield.app.symbology.ControlMeasures
+import org.gridfield.app.symbology.GraphicLayout
 import org.gridfield.app.symbology.MeasureStyle
 import org.gridfield.app.symbology.Sidc
 import org.gridfield.app.symbology.SymbolLabels
+import org.gridfield.app.symbology.TextField
 import org.gridfield.app.symbology.SymbolRenderer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,9 +33,9 @@ internal object MissionScene {
         val items = missions.filter(Mission::visible).flatMap { it.items }
         for (item in items) when (item) {
             is MissionSymbol -> {
-                val labels = SymbolLabels(item.designation, item.higherFormation, item.quantity, item.additionalInfo)
-                val key = listOf(item.sidc, labels.designation, labels.higherFormation, labels.quantity,
-                    labels.additionalInfo).joinToString("\u001f")
+                val labels = item.labels
+                val key = (listOf(item.sidc, labels.designation, labels.higherFormation, labels.quantity,
+                    labels.additionalInfo) + TextField.entries.map { labels[it] }).joinToString("\u001f")
                 if (!images.has(key)) images.put(key, image(item.sidc, labels))
                 symbols.put(JSONObject().put("id", item.id).put("image", key)
                     .put("at", JSONArray().put(item.point.lon).put(item.point.lat)))
@@ -63,6 +65,7 @@ internal object MissionScene {
         val style = when (measure?.style ?: MeasureStyle.PLAIN) {
             MeasureStyle.PLAIN -> "plain"
             MeasureStyle.FRONT_LINE -> "front"
+            MeasureStyle.BOUNDARY -> "boundary"
             MeasureStyle.WIDE_ARROW -> "wide"
             MeasureStyle.MAIN_ARROW -> "main"
         }
@@ -80,5 +83,9 @@ internal object MissionScene {
             .put("dashed", sidc?.anticipated == true)
             .put("style", style)
             .put("caption", if (item.kind == GraphicKind.TEXT) caption.ifBlank { "Label" } else caption)
+            .put("other", item.otherLabel.trim())
+            .put("echelon", sidc?.echelon?.takeIf { measure?.style == MeasureStyle.BOUNDARY }
+                ?.let(GraphicLayout::echelonMark).orEmpty())
+            .apply { item.widthMeters?.let { put("widthMeters", it) } }
     }
 }

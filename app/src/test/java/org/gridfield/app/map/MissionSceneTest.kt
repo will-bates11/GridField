@@ -26,6 +26,29 @@ class MissionSceneTest {
         scene.getJSONArray("graphics").let { list -> List(list.length()) { list.getJSONObject(it) } }
 
     @Test
+    fun boundariesAndWideAxesCarryTheirLayout() {
+        val boundary = MissionGraphic("g5", GraphicKind.LINE, listOf(Coordinate(50.1, 8.5), Coordinate(50.2, 8.5)),
+            "1-64", "GFGPGLB----F---", otherLabel = "2-7")
+        val axis = attack.copy(widthMeters = 600.0)
+        val drawn = graphics(MissionScene.build(listOf(Mission("m1", "COA 1", true, listOf(boundary, axis, phaseLine)))))
+        assertEquals("boundary", drawn[0].getString("style"))
+        assertEquals("II", drawn[0].getString("echelon"))
+        assertEquals("1-64", drawn[0].getString("caption"))
+        assertEquals("2-7", drawn[0].getString("other"))
+        assertEquals(600.0, drawn[1].getDouble("widthMeters"), 0.0)
+        // Other lines carry no size mark, and an axis with no width leaves the field out.
+        assertEquals("", drawn[2].getString("echelon"))
+        assertFalse(graphics(MissionScene.build(listOf(Mission("m1", "COA 1", true, listOf(attack)))))[0].has("widthMeters"))
+    }
+
+    @Test
+    fun symbolsThatDifferOnlyInAnExtraFieldGetTheirOwnPicture() {
+        val dated = platoon.copy(id = "s9", more = mapOf(org.gridfield.app.symbology.TextField.DATE_TIME to "191400Z"))
+        val scene = MissionScene.build(listOf(Mission("m1", "COA 1", true, listOf(platoon, dated))))
+        assertEquals(2, scene.getJSONObject("images").length())
+    }
+
+    @Test
     fun hiddenMissionsAreLeftOut() {
         val scene = MissionScene.build(listOf(
             Mission("m1", "COA 1", true, listOf(platoon, phaseLine)),

@@ -35,6 +35,7 @@ import androidx.activity.OnBackPressedCallback
 import org.gridfield.app.data.Coordinate
 import org.gridfield.app.data.GraphicKind
 import org.gridfield.app.data.Mission
+import org.gridfield.app.data.MissionCodec
 import org.gridfield.app.data.MissionGraphic
 import org.gridfield.app.data.MissionItem
 import org.gridfield.app.data.MissionRepository
@@ -47,7 +48,10 @@ import org.gridfield.app.symbology.Affiliation
 import org.gridfield.app.symbology.ControlMeasures
 import org.gridfield.app.symbology.Echelon
 import org.gridfield.app.symbology.Mobility
+import org.gridfield.app.symbology.OrderOfBattle
+import org.gridfield.app.symbology.TextField
 import org.gridfield.app.symbology.MeasureGeometry
+import org.gridfield.app.symbology.MeasureStyle
 import org.gridfield.app.symbology.Sidc
 import org.gridfield.app.symbology.Status
 import org.gridfield.app.symbology.SymbolCatalog
@@ -369,6 +373,15 @@ internal class MissionTools(
         val higher = input("Higher formation", existing?.higherFormation, 21)
         val quantity = input("Quantity", existing?.quantity, 9)
         val info = input("Additional information", existing?.additionalInfo, 20)
+        // The less used fields of the standard stay folded away until asked for.
+        val reinforcedCodes = listOf("") + TextField.REINFORCED_MARKS.keys
+        var reinforced = existing?.more?.get(TextField.REINFORCED).orEmpty().takeIf { it in reinforcedCodes }.orEmpty()
+        var orderOfBattle: OrderOfBattle? = null
+        val typed = TextField.entries.filter { it != TextField.REINFORCED }
+            .associateWith { input(it.title, existing?.more?.get(it), it.limit) }
+        val country = input("Country code, such as US", null, 2)
+        val moreSection = column()
+        val showMore = check("More fields")
         val unitSection = column()
         val equipmentSection = column()
         // Towed arrays belong to ships and submarines, which the picker does not offer them for.
@@ -383,10 +396,13 @@ internal class MissionTools(
             val unit = isUnit()
             val sidc = base().with(affiliation, status, if (unit) echelon else null,
                 unit && headquarters.isChecked, unit && taskForce.isChecked, unit && dummy.isChecked)
-            return if (isEquipment()) sidc.withMobility(mobility) else sidc
+            return (if (isEquipment()) sidc.withMobility(mobility) else sidc)
+                .withCountry(country.text.toString()).withOrderOfBattle(orderOfBattle)
         }
         fun labels() = SymbolLabels(designation.text.toString().trim(), higher.text.toString().trim(),
-            quantity.text.toString().trim(), info.text.toString().trim())
+            quantity.text.toString().trim(), info.text.toString().trim(),
+            (typed.mapValues { it.value.text.toString().trim() } + (TextField.REINFORCED to reinforced))
+                .filterValues(String::isNotEmpty))
         fun update() {
             if (loading) return
             val sidc = compose()
@@ -447,6 +463,16 @@ internal class MissionTools(
             mobility = mobilities.getOrNull(position - 1)
             update()
         }
+        val reinforcedPicker = spinner(listOf("Not reinforced or reduced", "Reinforced (+)", "Reduced (-)",
+            "Reinforced and reduced"), "Reinforced or reduced") { position ->
+            reinforced = reinforcedCodes[position]
+            update()
+        }
+        val orderPicker = spinner(listOf("No order of battle") + OrderOfBattle.entries.map { it.title },
+            "Order of battle") { position ->
+            orderOfBattle = OrderOfBattle.entries.getOrNull(position - 1)
+            update()
+        }
         val statusPicker = spinner(Status.entries.map { it.title }, "Status") { position ->
             status = Status.entries[position]
             update()
@@ -465,6 +491,8 @@ internal class MissionTools(
             status = sidc.status
             echelon = if (sidc.isTacticalGraphic) null else sidc.echelon
             mobility = sidc.mobility?.takeIf { it in mobilities }
+            orderOfBattle = sidc.orderOfBattle
+            country.setText(sidc.country)
             headquarters.isChecked = !sidc.isTacticalGraphic && sidc.headquarters
             taskForce.isChecked = !sidc.isTacticalGraphic && sidc.taskForce
             dummy.isChecked = !sidc.isTacticalGraphic && sidc.feintDummy
@@ -486,6 +514,7 @@ internal class MissionTools(
             statusPicker.setSelection(Status.entries.indexOf(status))
             echelonPicker.setSelection(echelon?.let { it.ordinal + 1 } ?: 0)
             mobilityPicker.setSelection(mobility?.let { mobilities.indexOf(it) + 1 } ?: 0)
+            orderPicker.setSelection(orderOfBattle?.let { it.ordinal + 1 } ?: 0)
         }
 
         content.addView(label("Affiliation"))
@@ -507,8 +536,21 @@ internal class MissionTools(
 
         content.addView(label("Status"))
         content.addView(statusPicker, LinearLayout.LayoutParams(-1, px(50)))
-        listOf(designation, higher, quantity, info).forEach {
-            content.addView(it)
+        content.addView(designation)
+        content.addView(higher)
+        content.addView(quantity)
+        content.addView(info)
+        content.addView(showMore)
+        moreSection.addView(label("Reinforced or reduced"))
+        moreSection.addView(reinforcedPicker, LinearLayout.LayoutParams(-1, px(50)))
+        typed.values.forEach(moreSection::addView)
+        moreSection.addView(country)
+        moreSection.addView(label("Order of battle"))
+        moreSection.addView(orderPicker, LinearLayout.LayoutParams(-1, px(50)))
+        content.addView(moreSection)
+        reinforcedPicker.setSelection(reinforcedCodes.indexOf(reinforced))
+        showMore.setOnCheckedChangeListener { _, checked -> moreSection.visibility = if (checked) View.VISIBLE else View.GONE }
+        (listOf(designation, higher, quantity, info, country) + typed.values).forEach {
             it.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -543,6 +585,9 @@ internal class MissionTools(
 
         load(existing?.sidc?.let(Sidc::parseOrNull) ?: lastSymbol?.with(affiliation = lastAffiliation)
             ?: Sidc.parse("SFGPUCI---").with(affiliation = lastAffiliation))
+        // Open the extra fields when the symbol already uses one of them.
+        showMore.isChecked = existing?.more?.isNotEmpty() == true || country.text.isNotEmpty() || orderOfBattle != null
+        moreSection.visibility = if (showMore.isChecked) View.VISIBLE else View.GONE
         loading = false
         update()
 
@@ -555,7 +600,7 @@ internal class MissionTools(
                 lastAffiliation = affiliation
                 lastSymbol = sidc
                 model.saveMissionItem(MissionSymbol(existing?.id ?: MissionRepository.newId(), point, sidc.code,
-                    text.designation, text.higherFormation, text.quantity, text.additionalInfo))
+                    text.designation, text.higherFormation, text.quantity, text.additionalInfo, text.more))
             }.create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         dialog.show()
@@ -591,16 +636,40 @@ internal class MissionTools(
         val names = listOf(plain) + measures.map {
             if (it.abbreviation.isEmpty()) it.name else "${it.name} (${it.abbreviation})"
         }
-        val typePicker = spinner(names, "Graphic type") { type = it }
-        typePicker.setSelection(type)
         val planned = check("Planned or anticipated (dashed)").apply { isChecked = stored?.anticipated == true }
         val text = input("Label, such as RED or IRON", existing?.label, 40)
+        // A boundary names the unit on each side and shows their size. An axis of advance can be given a width.
+        var echelon = stored?.echelon
+        val other = input("Unit on the other side", existing?.otherLabel, 40)
+        val echelonPicker = spinner(listOf("No size mark") + Echelon.entries.map { it.title }, "Boundary size") {
+            echelon = Echelon.entries.getOrNull(it - 1)
+        }
+        echelonPicker.setSelection(echelon?.let { it.ordinal + 1 } ?: 0)
+        val width = input("Width on the ground in meters", existing?.widthMeters?.let { it.roundToInt().toString() }, 6)
+            .apply { inputType = InputType.TYPE_CLASS_NUMBER }
+        val boundarySection = column().apply {
+            addView(other)
+            addView(label("Size of the units it divides"))
+            addView(echelonPicker, LinearLayout.LayoutParams(-1, px(50)))
+        }
+        fun style() = measures.getOrNull(type - 1)?.style ?: MeasureStyle.PLAIN
+        fun arrange() {
+            val boundary = style() == MeasureStyle.BOUNDARY
+            boundarySection.visibility = if (boundary) View.VISIBLE else View.GONE
+            width.visibility = if (style() == MeasureStyle.WIDE_ARROW) View.VISIBLE else View.GONE
+            text.hint = if (boundary) "Unit on this side, such as 1-64" else "Label, such as RED or IRON"
+        }
+        val typePicker = spinner(names, "Graphic type") { type = it; arrange() }
+        typePicker.setSelection(type)
+        arrange()
         content.addView(label("Type"))
         content.addView(typePicker, LinearLayout.LayoutParams(-1, px(50)))
         content.addView(label("Affiliation"))
         content.addView(affiliationGroup)
         content.addView(planned)
         content.addView(text)
+        content.addView(boundarySection)
+        content.addView(width)
         content.addView(txt("${points.size} points, starting at ${describe(points.first())}", 12, MUTED, mono = true)
             .apply { setPadding(0, px(8), 0, 0) })
 
@@ -609,11 +678,17 @@ internal class MissionTools(
             .setNegativeButton(if (existing == null) "Discard" else "Cancel", null)
             .setPositiveButton("Save") { _, _ ->
                 val status = if (planned.isChecked) Status.ANTICIPATED else Status.PRESENT
-                val sidc = measures.getOrNull(type - 1)?.sidc(affiliation, status)
-                    ?: Sidc.of(Sidc.TACTICAL_GRAPHIC, affiliation, 'G', status, generic)
+                val boundary = style() == MeasureStyle.BOUNDARY
+                val sidc = (measures.getOrNull(type - 1)?.sidc(affiliation, status)
+                    ?: Sidc.of(Sidc.TACTICAL_GRAPHIC, affiliation, 'G', status, generic))
+                    .with(echelon = if (boundary) echelon else null)
+                val meters = width.text.toString().toDoubleOrNull()
+                    ?.takeIf { style() == MeasureStyle.WIDE_ARROW && it > 0 }
+                    ?.coerceIn(MissionCodec.MIN_WIDTH, MissionCodec.MAX_WIDTH)
                 lastAffiliation = affiliation
                 model.saveMissionItem(MissionGraphic(existing?.id ?: MissionRepository.newId(), kind, points,
-                    text.text.toString().trim(), sidc.code))
+                    text.text.toString().trim(), sidc.code,
+                    if (boundary) other.text.toString().trim() else "", meters))
             }.create()
         // A stray touch outside the dialog should not throw away a shape that was just drawn.
         dialog.setCanceledOnTouchOutside(existing != null)

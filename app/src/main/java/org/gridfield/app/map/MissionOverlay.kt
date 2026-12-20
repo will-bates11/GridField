@@ -19,11 +19,13 @@ import org.gridfield.app.data.MissionGraphic
 import org.gridfield.app.data.MissionItem
 import org.gridfield.app.data.MissionSymbol
 import org.gridfield.app.symbology.ControlMeasures
+import org.gridfield.app.symbology.GraphicLayout
 import org.gridfield.app.symbology.MeasureStyle
 import org.gridfield.app.symbology.Sidc
 import org.gridfield.app.symbology.SymbolLabels
 import org.gridfield.app.symbology.SymbolRenderer
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.TileSystem
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Overlay
@@ -250,7 +252,10 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
                 val path = pathOf(points, closed = false)
                 strokePath(canvas, path, color, 3f, dashed, selected)
                 if (measure?.style == MeasureStyle.FRONT_LINE) drawBumps(canvas, path, color)
-                if (caption.isNotBlank()) {
+                if (measure?.style == MeasureStyle.BOUNDARY) {
+                    drawBoundaryMarks(canvas, path, sidc.echelon?.let(GraphicLayout::echelonMark).orEmpty(),
+                        item.label, item.otherLabel, rotation, color)
+                } else if (caption.isNotBlank()) {
                     val first = points.first()
                     val last = points.last()
                     drawCaption(canvas, caption, first.x, first.y - 12f * density, rotation, color)
@@ -260,7 +265,10 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
                 }
             }
             GraphicKind.ARROW -> {
-                drawArrow(canvas, points, color, dashed, selected, measure?.style ?: MeasureStyle.PLAIN)
+                val anchor = item.points.last()
+                val metersPerPixel = TileSystem.GroundResolution(anchor.lat, projection.zoomLevel)
+                drawArrow(canvas, points, color, dashed, selected, measure?.style ?: MeasureStyle.PLAIN,
+                    GraphicLayout.axisWidth(item.widthMeters, metersPerPixel * density))
                 if (caption.isNotBlank()) {
                     val middle = points[(points.size - 1) / 2]
                     drawCaption(canvas, caption, middle.x, middle.y - 16f * density, rotation, color)
@@ -272,6 +280,34 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
     private fun pathOf(points: List<PointF>, closed: Boolean) = Path().apply {
         points.forEachIndexed { index, point -> if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y) }
         if (closed) close()
+    }
+
+    /**
+     * A boundary carries its size mark across the line, turned to follow it,
+     * with the unit on each side named beside it.
+     */
+    private fun drawBoundaryMarks(canvas: Canvas, path: Path, mark: String, near: String, far: String,
+                                  rotation: Float, color: Int) {
+        if (mark.isEmpty() && near.isBlank() && far.isBlank()) return
+        val measure = PathMeasure(path, false)
+        val position = FloatArray(2)
+        val tangent = FloatArray(2)
+        for (station in GraphicLayout.boundaryStations(measure.length / density)) {
+            if (!measure.getPosTan(measure.length * station, position, tangent)) continue
+            val x = position[0]
+            val y = position[1]
+            if (mark.isNotEmpty()) {
+                var angle = Math.toDegrees(atan2(tangent[1], tangent[0]).toDouble()).toFloat()
+                if (angle > 90f) angle -= 180f else if (angle < -90f) angle += 180f
+                canvas.save()
+                canvas.rotate(angle, x, y)
+                drawCaption(canvas, mark, x, y, 0f, color, 15f)
+                canvas.restore()
+            }
+            val reach = 17f * density
+            if (near.isNotBlank()) drawCaption(canvas, near.trim(), x + tangent[1] * reach, y - tangent[0] * reach, rotation, color)
+            if (far.isNotBlank()) drawCaption(canvas, far.trim(), x - tangent[1] * reach, y + tangent[0] * reach, rotation, color)
+        }
     }
 
     /** Strokes with a light casing so graphics stay readable on any basemap. */
@@ -315,14 +351,16 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
     }
 
     private fun drawArrow(canvas: Canvas, points: List<PointF>, color: Int, dashed: Boolean, selected: Boolean,
-                          style: MeasureStyle) {
+                          style: MeasureStyle, axisWidth: Float) {
         if (points.size < 2) return
         val tip = points.last()
         val before = points.dropLast(1).lastOrNull { hypot(tip.x - it.x, tip.y - it.y) > 1f } ?: return
         val angle = atan2(tip.y - before.y, tip.x - before.x)
         val wide = style == MeasureStyle.WIDE_ARROW
-        val headLength = (if (wide) 30f else 17f) * density
-        val headHalf = (if (wide) 19f else 8.5f) * density
+        // The head of an axis of advance grows with its shaft.
+        val scale = axisWidth / GraphicLayout.DEFAULT_AXIS_WIDTH
+        val headLength = (if (wide) 30f * scale else 17f) * density
+        val headHalf = (if (wide) 19f * scale else 8.5f) * density
         fun head(at: PointF) = Path().apply {
             val backX = at.x - cos(angle) * headLength
             val backY = at.y - sin(angle) * headLength
@@ -341,16 +379,16 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
             line.pathEffect = null
             if (selected) {
                 line.color = SELECTION
-                line.strokeWidth = 24f * density
+                line.strokeWidth = (axisWidth + 7f) * density
                 canvas.drawPath(shaft, line)
             }
             line.color = color
-            line.strokeWidth = 17f * density
+            line.strokeWidth = axisWidth * density
             line.pathEffect = if (dashed) dashes else null
             canvas.drawPath(shaft, line)
             line.pathEffect = null
             line.color = CASING
-            line.strokeWidth = 11f * density
+            line.strokeWidth = (axisWidth - 6f) * density
             canvas.drawPath(shaft, line)
             val outline = head(tip)
             fill.color = CASING
@@ -387,7 +425,7 @@ internal class MissionOverlay(private val map: MapView, private val listener: Li
     }
 
     private fun painterFor(symbol: MissionSymbol): SymbolPainter {
-        val labels = SymbolLabels(symbol.designation, symbol.higherFormation, symbol.quantity, symbol.additionalInfo)
+        val labels = symbol.labels
         val key = SymbolKey(symbol.sidc, labels)
         painters[key]?.let { return it }
         if (painters.size > 300) painters.clear()

@@ -178,17 +178,26 @@ Choose the symbol tool and tap the map. Then pick:
 - **For ground equipment**: a mobility indicator under the frame, such as wheeled, tracked, towed, or rail.
 - **Status**: present, anticipated (dashed frame), damaged (slash), or destroyed (cross). Fully capable adds a green bar under the frame and full to capacity adds a blue one.
 - **Text around the frame**: designation, higher formation, quantity, and additional information.
+- **More fields**: tick this for the rest of the standard's text fields, which stack in rows on each side of the frame. They are date-time group, altitude or depth, location, type, and speed on the left, and reinforced or reduced, staff comments, evaluation rating, combat effectiveness, signature equipment, hostile equipment, and IFF or SIF on the right. A special headquarters name is drawn inside the frame in place of the icon. A two letter country code is shown at the upper right, and the order of battle is stored in the symbol code.
 
 Any 15 character MIL-STD-2525C symbol code can be typed directly with **Enter a symbol code**.
 
-Most control points are a pointed box holding their abbreviation, with the designation beside it. A contact point holds its number inside the box, a decision point is a star holding its number, and a coordination point is a crossed circle.
+Most control points are a pointed box holding their abbreviation, with the designation beside it. A contact point is a box on a stem with its number inside, a decision point is a star holding its number, and a coordination point is a crossed circle with no text.
 
+Violent and operational activities, such as arson or patrolling, carry a filled mark at each corner of the frame.
 
 ### Lines, arrows, and areas
 
 Choose a tool and tap the map to add points. Drag the last point to adjust it. Double-tap or press the check button to finish. The freehand button lets one finger draw the shape instead.
 
 After finishing, choose what the shape is, such as a phase line, boundary, FLOT, line of departure, objective, assembly area, engagement area, axis of advance, or direction of attack. Then set its affiliation, whether it is planned (dashed), and a label such as RED or IRON.
+
+Two kinds of shape have more to set:
+
+- **Boundary**: name the unit on each side and pick the size of the units it divides. The size mark, such as II for battalions or X for brigades, is drawn across the line with a unit name on each side, and repeats along a long boundary. The first name goes on the left of the line as you drew it.
+- **Axis of advance**: enter a width on the ground in meters and the arrow keeps that width as you zoom. Leave it blank for an arrow of fixed size on screen.
+
+A shape left as a plain line, arrow, or area is saved under the general code for its family in the standard, so it keeps its affiliation color and planned status.
 
 ### Text
 
@@ -249,7 +258,7 @@ Cached map data can be evicted when the cache fills, and a fresh installation ha
 - Street detail, addresses, and landmarks depend on what OpenStreetMap has mapped at that place.
 - Satellite detail depends on the imagery available at that place. In the 3D view at the closest zoom, the ground nearest the camera is softer than the middle of the view.
 - Parcels are available only in the three areas listed under [Overlays](#overlays).
-- The military symbols are a core subset of MIL-STD-2525C, and some icons are simplified.
+- The military symbols are a working set of about 130 from MIL-STD-2525C, not the whole standard. A typed code that is not in the set draws as its nearest listed parent and is marked as not recognized.
 
 ## Privacy
 

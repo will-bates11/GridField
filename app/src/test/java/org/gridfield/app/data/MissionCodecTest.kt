@@ -1,5 +1,6 @@
 package org.gridfield.app.data
 
+import org.gridfield.app.symbology.TextField
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -23,6 +24,35 @@ class MissionCodecTest {
     private val coa1 = Mission("m1", "COA 1", true, listOf(platoon, tanks, phaseLine, objective, attack))
     private val coa2 = Mission("m2", "COA 2", false, listOf(sketch, note))
     private val waypoint = Waypoint("w1", Coordinate(50.09, 8.59), "Rally point", "North of the bridge", WaypointSymbol.CAMP)
+
+    @Test
+    fun extraFieldsBoundaryNamesAndAxisWidthSurviveARoundTrip() {
+        val detailed = platoon.copy(more = mapOf(TextField.DATE_TIME to "191400ZDEC26", TextField.REINFORCED to "+"))
+        val boundary = MissionGraphic("g6", GraphicKind.LINE, listOf(Coordinate(50.1, 8.5), Coordinate(50.2, 8.5)),
+            "1-64", "GFGPGLB----F---", otherLabel = "2-7")
+        val axis = attack.copy(widthMeters = 800.0)
+        val mission = Mission("m3", "COA 3", true, listOf(detailed, boundary, axis))
+        val root = JSONObject(MissionCodec.encode(listOf(mission)).toString())
+        assertEquals(listOf(mission), MissionCodec.decode(root).missions)
+        val properties = root.getJSONArray("features").getJSONObject(0).getJSONObject("properties")
+        assertEquals("191400ZDEC26", properties.getJSONObject("fields").getString("dateTime"))
+        // A symbol with no extra fields writes none, so older files and newer ones match.
+        assertFalse(JSONObject(MissionCodec.encode(listOf(coa1)).toString()).getJSONArray("features")
+            .getJSONObject(0).getJSONObject("properties").has("fields"))
+    }
+
+    @Test
+    fun unusableWidthsAndOverlongFieldsAreDropped() {
+        val root = JSONObject(MissionCodec.encode(listOf(Mission("m", "M", true,
+            listOf(attack.copy(widthMeters = 800.0), platoon)))).toString())
+        val features = root.getJSONArray("features")
+        features.getJSONObject(0).getJSONObject("properties").put("widthMeters", -5)
+        features.getJSONObject(1).getJSONObject("properties")
+            .put("fields", JSONObject().put("speed", "123456789012345").put("unknown", "x"))
+        val items = MissionCodec.decode(root).missions.single().items
+        assertEquals(null, (items[0] as MissionGraphic).widthMeters)
+        assertEquals(mapOf(TextField.SPEED to "12345678"), (items[1] as MissionSymbol).more)
+    }
 
     @Test
     fun everythingSurvivesARoundTrip() {

@@ -8,11 +8,24 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 - Mobility indicators for ground equipment symbols, chosen in the symbol dialog: wheeled, cross country, tracked, wheeled and tracked, towed, rail, over snow, sled, pack animals, barge, and amphibious. Towed sonar array codes typed by hand are drawn too.
 - The fully capable and full to capacity statuses now show a green or blue bar under the frame.
+- The rest of the standard's symbol text fields, under **More fields** in the symbol dialog: date-time group, altitude or depth, location, type, speed, reinforced or reduced, staff comments, evaluation rating, combat effectiveness, signature equipment, hostile equipment, IFF or SIF, and special headquarters. A country code is shown beside the frame and an order of battle can be set.
+- Boundaries name the unit on each side and show a size mark across the line, repeated along a long boundary.
+- An axis of advance can be given a width on the ground in meters, which it keeps as the map zooms.
+- Violent and operational activity symbols carry the corner marks of the standard.
+- More symbols: arctic infantry and reconnaissance, wheeled and airborne armor, air defense missile, unmanned aviation, fuel and ammunition supply, grenade launcher, single and antitank rocket launchers, hospital, transportation facility, four more fixed wing roles, amphibious warfare ship, and poisoning.
 
 ### Changed
 
 - Joker and faker symbols use the friendly frame filled red, as the standard draws them, in place of the hostile frame.
-- A contact point shows its number inside the box, a decision point is a star holding its number, and a coordination point is a crossed circle. Existing diagrams pick up the new shapes.
+- A contact point is a box on a stem with its number inside, a decision point is a star holding its number, and a coordination point is a crossed circle. Existing diagrams pick up the new shapes.
+- Many icons were redrawn to match the standard's pictographs, among them the tank, armored personnel carrier, infantry fighting vehicle, utility vehicle, howitzer, rocket and missile launchers, radar, aviation, law enforcement, CBRN, transportation, military base, petroleum facility, military fixed wing, unmanned aircraft, civil fixed wing, carrier, noncombatant, merchant, submarines, and several activities.
+- Symbol text now sits in the standard's five rows on each side of the frame, so designation and higher formation moved up slightly.
+- Mission files gain optional entries for the new fields. Files from earlier versions open unchanged, and earlier versions ignore the new entries.
+
+### Fixed
+
+- The symbol code `S*G*IMF---` was listed as a medical facility. It is a nuclear energy facility in the standard and is now named and drawn as one. A hospital is `S*G*IXH---`, which is now in the list.
+- The cruiser symbol showed CG, the guided missile cruiser, in place of CC.
 
 ## [1.9] - 2026-12-19
 

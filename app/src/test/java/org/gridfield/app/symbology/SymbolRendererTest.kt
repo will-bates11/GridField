@@ -195,13 +195,114 @@ class SymbolRendererTest {
         val capable = render("SFGCUCA---")
         val full = render("SFGFUCA---")
         assertEquals(plain.elements.size + 1, capable.elements.size)
-        assertEquals(0xFF00C000.toInt(), (capable.elements.last() as Element.Shape).fill)
-        assertEquals(0xFF4060FF.toInt(), (full.elements.last() as Element.Shape).fill)
+        assertEquals(0xFF00FF00.toInt(), (capable.elements.last() as Element.Shape).fill)
+        assertEquals(0xFF00B4F0.toInt(), (full.elements.last() as Element.Shape).fill)
         assertTrue(capable.bounds.bottom > plain.bounds.bottom)
         // The bar clears a mobility mark instead of overlapping it.
         val bar = SymbolDrawing.boundsOf(render("SFGCEVAT--MQ").elements.last())!!
         val track = SymbolDrawing.boundsOf(render("SFGPEVAT--MQ").elements.last())!!
         assertTrue(bar.top > track.bottom)
+    }
+
+    @Test
+    fun towedArraysAndBargeFollowTheStandardShapes() {
+        val plain = render("SFSPCLDD--").elements.size
+        // A line, a block at each end, and a diamond between them.
+        assertEquals(plain + 4, render("SFSPCLDD--NS").elements.size)
+        // The long array has three blocks and two diamonds.
+        assertEquals(plain + 6, render("SFSPCLDD--NL").elements.size)
+        val barge = render("SFGPEVAT--MX").shapes().last()
+        assertTrue(barge.ops.last() is PathOp.Close)
+        // Runners that turn up at the ends sit lower so they clear the frame.
+        val sled = SymbolDrawing.boundsOf(render("SFGPEVAT--MV").elements.last())!!
+        assertTrue(sled.top >= 160f)
+    }
+
+    @Test
+    fun otherTextFieldsStackInRowsBesideTheFrame() {
+        val drawing = render("SFGPUCI----E--", SymbolLabels(designation = "A", higherFormation = "1-64",
+            additionalInfo = "INFO", more = mapOf(
+                TextField.DATE_TIME to "191400Z", TextField.ALTITUDE to "300", TextField.LOCATION to "NV1234",
+                TextField.TYPE to "M2", TextField.SPEED to "40", TextField.REINFORCED to "+",
+                TextField.STAFF_COMMENTS to "CMT", TextField.EVALUATION to "B2", TextField.EFFECTIVENESS to "80",
+                TextField.IFF to "M3")))
+        val labels = drawing.labels().associateBy { it.text }
+        val left = listOf("191400Z", "300/NV1234", "M2", "A", "40").map(labels::getValue)
+        val right = listOf("(+)", "CMT", "INFO", "1-64", "B2/80/M3").map(labels::getValue)
+        assertTrue(left.all { it.anchor == TextAnchor.END && it.x < drawing.frame.left })
+        assertTrue(right.all { it.anchor == TextAnchor.START && it.x > drawing.frame.right })
+        assertEquals(left.map { it.y }, left.map { it.y }.sorted())
+        assertEquals(left.map { it.y }, right.map { it.y })
+        assertEquals(5, left.map { it.y }.toSet().size)
+    }
+
+    @Test
+    fun countryCodeAndSpecialHeadquartersAreShown() {
+        assertTrue(render("SFGPUCI-----US-").labels().any { it.text == "US" })
+        assertTrue(render("SFGPUCI--------").labels().isEmpty())
+        val reduced = render("SHGPUCI-----RS-", SymbolLabels(more = mapOf(TextField.REINFORCED to "-")))
+        assertTrue(reduced.labels().any { it.text == "(-) RS" })
+        // A special headquarters is named inside the frame, in place of the icon.
+        val plain = render("SFGPUCI---")
+        val named = render("SFGPUCI---", SymbolLabels(more = mapOf(TextField.SPECIAL_HEADQUARTERS to "TAC")))
+        val label = named.labels().single { it.text == "TAC" }
+        assertEquals(100f, label.x, 0f)
+        assertTrue(named.shapes().size < plain.shapes().size)
+    }
+
+    @Test
+    fun violentAndOperationalActivitiesMarkTheFrameCorners() {
+        fun corners(code: String) = render(code).shapes().count { it.fill == SymbolDrawing.BLACK && it.ops.size == 20 }
+        assertEquals(1, corners("OFVPA-----"))
+        assertEquals(1, corners("OHOPK-----"))
+        assertEquals(1, corners("ONVPB-----"))
+        assertEquals(1, corners("OUOPP-----"))
+        // Locations and items keep the plain ground frame.
+        assertEquals(0, corners("OFLPB-----"))
+        assertEquals(0, corners("SFGPUCI---"))
+        assertEquals(FrameShape.DIAMOND, Frame.of(Sidc.parse("OHVPA-----")).shape)
+    }
+
+    @Test
+    fun catalogEntriesCarryTheStandardsMeaning() {
+        fun name(code: String) = SymbolCatalog.find(Sidc.parse(code))?.takeIf { it.exact }?.def?.name
+        assertEquals("Hospital", name("SFGPIXH---"))
+        assertEquals("Nuclear energy facility", name("SFGPIMF---"))
+        assertEquals("Grenade launcher", name("SFGPEWZ---"))
+        assertEquals("Armor, wheeled", name("SHGPUCAW--"))
+        assertEquals(listOf("CC"), render("SFSPCLCC--").labels().map { it.text })
+        // The tank is four strokes: two tracks and the hull lines between them.
+        assertEquals(4, render("SFGPEVAT--").shapes().size - render("SFGPE-----").shapes().size)
+        // Every listed symbol draws in every frame without failing.
+        SymbolCatalog.symbols.forEach { def ->
+            listOf(Affiliation.FRIEND, Affiliation.HOSTILE, Affiliation.NEUTRAL, Affiliation.UNKNOWN).forEach {
+                assertTrue(def.name, SymbolRenderer.render(def.sidc(it)).recognized)
+            }
+        }
+    }
+
+    @Test
+    fun boundarySizeMarksFollowTheEchelon() {
+        assertEquals("II", GraphicLayout.echelonMark(Echelon.BATTALION))
+        assertEquals("III", GraphicLayout.echelonMark(Echelon.REGIMENT))
+        assertEquals("X", GraphicLayout.echelonMark(Echelon.BRIGADE))
+        assertEquals("XX", GraphicLayout.echelonMark(Echelon.DIVISION))
+        assertEquals("XXXXXX", GraphicLayout.echelonMark(Echelon.REGION))
+        assertEquals(3, GraphicLayout.echelonMark(Echelon.PLATOON).length)
+        assertEquals("I", GraphicLayout.echelonMark(Echelon.COMPANY))
+        assertEquals(Echelon.entries.size, Echelon.entries.map(GraphicLayout::echelonMark).toSet().size)
+        assertEquals(listOf(0.5f), GraphicLayout.boundaryStations(300f))
+        assertEquals(3, GraphicLayout.boundaryStations(900f).size)
+        assertEquals(MeasureStyle.BOUNDARY, ControlMeasures.find(Sidc.parse("GFGPGLB----F---"))?.style)
+    }
+
+    @Test
+    fun axisOfAdvanceWidthFollowsTheGroundWidth() {
+        assertEquals(17f, GraphicLayout.axisWidth(null, 2.0), 0f)
+        assertEquals(50f, GraphicLayout.axisWidth(100.0, 2.0), 0f)
+        // Far out it never gets thinner than the default, and close in it stops growing.
+        assertEquals(17f, GraphicLayout.axisWidth(100.0, 50.0), 0f)
+        assertEquals(400f, GraphicLayout.axisWidth(5000.0, 1.0), 0f)
     }
 
     @Test
@@ -273,10 +374,14 @@ class SymbolRendererTest {
         assertEquals(160f, contact.anchorY, 0f)
         assertTrue(render("GFGPGPPC--").labels().isEmpty())
 
+        // A contact point is a box on a stem, and the stem ends on the location.
+        assertEquals(5, contact.outline().ops.size)
+        assertEquals(160f, contact.bounds.bottom, 3f)
+
         val coordination = render("GFGPGPPO--", SymbolLabels(designation = "3"))
         assertEquals(100f, coordination.anchorY, 0f)
-        // The number stays beside a crossed circle, where there is no room inside.
-        assertTrue(coordination.labels().single().x > coordination.frame.right)
+        // The standard gives a coordination point no text.
+        assertTrue(coordination.labels().isEmpty())
         assertEquals(4, coordination.shapes().last().ops.size)
 
         val decision = render("GFGPGPPD--", SymbolLabels(designation = "4"))

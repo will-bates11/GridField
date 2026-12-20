@@ -3,7 +3,7 @@ package org.gridfield.app.symbology
 enum class MeasureGeometry { POINT, LINE, AREA, ARROW }
 
 /** How a line or arrow is decorated beyond a plain stroke. */
-enum class MeasureStyle { PLAIN, FRONT_LINE, WIDE_ARROW, MAIN_ARROW }
+enum class MeasureStyle { PLAIN, FRONT_LINE, BOUNDARY, WIDE_ARROW, MAIN_ARROW }
 
 /**
  * A MIL-STD-2525C tactical graphic the diagram layer can draw. [category] is
@@ -28,10 +28,43 @@ class ControlMeasure(
     fun caption(label: String): String = listOf(abbreviation, label.trim()).filter(String::isNotEmpty).joinToString(" ")
 }
 
+/**
+ * How a boundary and an axis of advance are laid out on screen. The flat map
+ * and the 3D view both follow these numbers so a diagram looks the same in each.
+ */
+object GraphicLayout {
+    /** Screen width of an axis of advance that has no ground width set. */
+    const val DEFAULT_AXIS_WIDTH = 17f
+    const val MAX_AXIS_WIDTH = 400f
+    /** A boundary longer than this on screen repeats its marks along its length. */
+    const val REPEAT_LENGTH = 700f
+
+    /** Where along a boundary its size mark and unit names go, as fractions of its length. */
+    fun boundaryStations(screenLength: Float): List<Float> =
+        if (screenLength > REPEAT_LENGTH) listOf(0.2f, 0.5f, 0.8f) else listOf(0.5f)
+
+    /** The shaft width in screen units for an axis that is [meters] wide on the ground. */
+    fun axisWidth(meters: Double?, metersPerUnit: Double): Float =
+        if (meters == null || metersPerUnit <= 0.0) DEFAULT_AXIS_WIDTH
+        else (meters / metersPerUnit).toFloat().coerceIn(DEFAULT_AXIS_WIDTH, MAX_AXIS_WIDTH)
+
+    /**
+     * The size mark the standard prints across a boundary: dots up to platoon,
+     * bars up to regiment, and crosses from brigade up.
+     */
+    fun echelonMark(echelon: Echelon): String = when (echelon) {
+        Echelon.TEAM -> "\u00D8"
+        Echelon.SQUAD, Echelon.SECTION, Echelon.PLATOON -> "\u25CF".repeat(echelon.ordinal)
+        Echelon.COMPANY, Echelon.BATTALION, Echelon.REGIMENT -> "I".repeat(echelon.ordinal - Echelon.PLATOON.ordinal)
+        Echelon.COMMAND -> "++"
+        else -> "X".repeat(echelon.ordinal - Echelon.REGIMENT.ordinal)
+    }
+}
+
 object ControlMeasures {
     val all: List<ControlMeasure> = listOf(
         // Lines.
-        ControlMeasure('G', "GLB", "Boundary", MeasureGeometry.LINE),
+        ControlMeasure('G', "GLB", "Boundary", MeasureGeometry.LINE, style = MeasureStyle.BOUNDARY),
         ControlMeasure('G', "GLP", "Phase line", MeasureGeometry.LINE, "PL"),
         ControlMeasure('G', "GLL", "Light line", MeasureGeometry.LINE, "LL"),
         ControlMeasure('G', "GLF", "Forward line of own troops", MeasureGeometry.LINE, "FLOT", MeasureStyle.FRONT_LINE),

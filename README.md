@@ -96,7 +96,7 @@ The OSM overlays read the public [OpenStreetMap Shortbread vector tiles](https:/
 
 The 3D view takes elevation from [Mapzen Terrain Tiles and source contributors](https://registry.opendata.aws/terrain-tiles/). Its bundled Mount Rainier preview uses imagery from [USDA and USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). The license of the bundled MapLibre GL JS 5.24.0 is in `app/src/main/assets/terrain/MAPLIBRE-LICENSE.txt`.
 
-Mission diagrams are stored on the device as one GeoJSON file per mission. The symbol set is a core subset of MIL-STD-2525C.
+Mission diagrams are stored on the device as one GeoJSON file per mission. The symbol set is a working set of about 130 symbols from MIL-STD-2525C. Symbol shapes were checked against [milsymbol](https://github.com/spatialillusions/milsymbol), an open source implementation of the standard.
 
 ## Offline
 

@@ -42,6 +42,16 @@ enum class Mobility(val code: String, val title: String) {
     TOWED_ARRAY_LONG("NL", "Towed array, long")
 }
 
+/** Which order of battle a symbol belongs to, from position 15 of the symbol code. */
+enum class OrderOfBattle(val code: Char, val title: String) {
+    AIR('A', "Air"),
+    ELECTRONIC('E', "Electronic"),
+    CIVILIAN('C', "Civilian"),
+    GROUND('G', "Ground"),
+    MARITIME('N', "Maritime"),
+    STRATEGIC('S', "Strategic force related")
+}
+
 /** Unit size, from position 12 of the symbol code. */
 enum class Echelon(val code: Char, val title: String) {
     TEAM('A', "Team or crew"),
@@ -101,7 +111,9 @@ class Sidc private constructor(val code: String) {
     val status: Status get() = Status.entries.firstOrNull { it.code == code[3] } ?: Status.PRESENT
     val function: String get() = code.substring(4, 10)
     val modifier: Char get() = code[10]
-    val country: String get() = code.substring(12, 14)
+    /** The two letter country code, or blank when the code carries none. */
+    val country: String get() = code.substring(12, 14).takeIf { pair -> pair.all { it in 'A'..'Z' } }.orEmpty()
+    val orderOfBattle: OrderOfBattle? get() = OrderOfBattle.entries.firstOrNull { it.code == code[14] }
 
     val isWarfighting get() = scheme == WARFIGHTING
     val isTacticalGraphic get() = scheme == TACTICAL_GRAPHIC
@@ -131,6 +143,14 @@ class Sidc private constructor(val code: String) {
         return Sidc(String(chars))
     }
 
+    /** Sets positions 13 and 14. Anything but two letters clears them. */
+    fun withCountry(country: String): Sidc {
+        val text = country.trim().uppercase(Locale.ROOT)
+        val pair = if (text.length == 2 && text.all { it in 'A'..'Z' }) text else "--"
+        return Sidc(code.substring(0, 12) + pair + code.substring(14))
+    }
+
+    fun withOrderOfBattle(order: OrderOfBattle?): Sidc = Sidc(code.substring(0, 14) + (order?.code ?: '-'))
 
     fun with(
         affiliation: Affiliation = this.affiliation,

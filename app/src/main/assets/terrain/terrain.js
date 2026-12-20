@@ -51,7 +51,7 @@
             paint: { 'line-color': missionColor, 'line-width': ['get', 'width'], 'line-dasharray': [0.55, 0.35] } },
         { id: 'mission-inner', type: 'line', source: 'missions', filter: missionRole('inner'),
             layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: { 'line-color': '#fffffff2', 'line-width': 11 } },
+            paint: { 'line-color': '#fffffff2', 'line-width': ['get', 'width'] } },
         { id: 'mission-head', type: 'fill', source: 'missions', filter: missionRole('head'),
             paint: { 'fill-color': missionColor } },
         { id: 'mission-outline', type: 'line', source: 'missions', filter: missionRole('outline'),
@@ -59,7 +59,9 @@
     ];
     const missionCaptions = [
         missionText('mission-caption', 'caption', {}),
-        missionText('mission-caption-raised', 'raised', { 'text-anchor': 'bottom', 'text-offset': [0, -0.45] })
+        missionText('mission-caption-raised', 'raised', { 'text-anchor': 'bottom', 'text-offset': [0, -0.45] }),
+        // A boundary's size mark lies across the line and turns with the map.
+        missionText('mission-mark', 'mark', { 'text-rotate': ['get', 'rotate'], 'text-rotation-alignment': 'map' })
     ];
 
     /**
@@ -85,6 +87,31 @@
         const caption = (role, at, item, size = 13.5) =>
             add('Point', toLngLat(at), { role, color: item.color, text: item.caption, size });
         const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+        // These follow GraphicLayout in the app, so both views lay a diagram out alike.
+        const boundaryMarks = (pixels, item) => {
+            if (!item.echelon && !item.caption && !item.other) return;
+            const total = pixels.reduce((sum, p, i) => i ? sum + distance(pixels[i - 1], p) : 0, 0);
+            for (const station of total > 700 ? [0.2, 0.5, 0.8] : [0.5]) {
+                let left = total * station;
+                for (let i = 1; i < pixels.length; i++) {
+                    const length = distance(pixels[i - 1], pixels[i]);
+                    if (length === 0 || (left > length && i < pixels.length - 1)) { left -= length; continue; }
+                    const cos = (pixels[i][0] - pixels[i - 1][0]) / length;
+                    const sin = (pixels[i][1] - pixels[i - 1][1]) / length;
+                    const at = [pixels[i - 1][0] + cos * left, pixels[i - 1][1] + sin * left];
+                    if (item.echelon) {
+                        let rotate = Math.atan2(sin, cos) * 180 / Math.PI;
+                        if (rotate > 90) rotate -= 180; else if (rotate < -90) rotate += 180;
+                        add('Point', toLngLat(at), { role: 'mark', color: item.color, text: item.echelon, size: 15, rotate });
+                    }
+                    const side = (text, sign) => text && add('Point', toLngLat([at[0] + sign * sin * 17, at[1] - sign * cos * 17]),
+                        { role: 'caption', color: item.color, text, size: 13.5 });
+                    side(item.caption, 1);
+                    side(item.other, -1);
+                    break;
+                }
+            }
+        };
 
         for (const item of graphics) {
             const pixels = item.points.map(toPixels);
@@ -102,7 +129,9 @@
             } else if (item.kind === 'line') {
                 line(pixels, item.color, 3, item.dashed, true);
                 if (item.style === 'front') frontMarks(pixels, visible(world), marks => line(marks, item.color, 2.5, false, false));
-                if (item.caption) {
+                if (item.style === 'boundary') {
+                    boundaryMarks(pixels, item);
+                } else if (item.caption) {
                     caption('raised', first, item);
                     if (distance(first, last) > 140) caption('raised', last, item);
                 }
@@ -114,8 +143,11 @@
                 const cos = Math.cos(angle);
                 const sin = Math.sin(angle);
                 const wide = item.style === 'wide';
-                const length = wide ? 30 : 17;
-                const half = wide ? 19 : 8.5;
+                // An axis of advance with a ground width keeps that width as the map zooms.
+                const perPixel = 40075016.686 * Math.cos(item.points[item.points.length - 1][1] * Math.PI / 180) / world;
+                const width = wide && item.widthMeters ? Math.min(400, Math.max(17, item.widthMeters / perPixel)) : 17;
+                const length = wide ? 30 * width / 17 : 17;
+                const half = wide ? 19 * width / 17 : 8.5;
                 const head = at => {
                     const back = [at[0] - cos * length, at[1] - sin * length];
                     return [at, [back[0] - sin * half, back[1] + cos * half], [back[0] + sin * half, back[1] - cos * half], at];
@@ -125,8 +157,8 @@
                 const end = distance(last, before) > length ? [last[0] - cos * length * 0.85, last[1] - sin * length * 0.85] : last;
                 const shaft = pixels.slice(0, -1).concat([end]);
                 if (wide) {
-                    line(shaft, item.color, 17, item.dashed, false);
-                    path('inner', shaft, {});
+                    line(shaft, item.color, width, item.dashed, false);
+                    path('inner', shaft, { width: width - 6 });
                     fillHead(last, '#ffffff');
                     path('outline', head(last), { color: item.color });
                 } else {
