@@ -30,9 +30,7 @@ internal class TerrainTiles(context: Context) {
     private val pngs = object : LruCache<String, ByteArray>(3 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray) = value.size
     }
-    private val imageryGaps = TileGaps()
-    private val imageryFound = TileGaps()
-    private val imageryLocks = Array(16) { Any() }
+    private val imagery = DeepImagery.shared
     @Volatile var offline = false
 
     fun intercept(request: WebResourceRequest): WebResourceResponse {
@@ -118,32 +116,28 @@ internal class TerrainTiles(context: Context) {
      * and the map then keeps the deepest level that does exist.
      */
     private fun deepImagery(tile: Tile): WebResourceResponse {
-        val first = BaseMap.STANDARD_IMAGERY_ZOOM + 1
-        // Settle the shallowest levels first: one answer there covers every tile below it.
-        for (z in first..tile.z) {
-            val shift = tile.z - z
-            val step = Tile(z, tile.x shr shift, tile.y shr shift)
-            if (imageryGaps.covers(step.z, step.x, step.y, first)) return missing()
-            if (z < tile.z && imageryFound.covers(step.z, step.x, step.y, step.z)) continue
-            val result = synchronized(imageryLocks[(step.x * 31 + step.y) and 15]) {
-                if (imageryGaps.covers(step.z, step.x, step.y, first)) Fetched.Absent
-                else load(imageryUrl(step))
-
-            }
-            when (result) {
-                is Fetched.Data -> {
-                    imageryFound.mark(step.z, step.x, step.y)
-                    if (z == tile.z) return response(result.type, result.bytes.inputStream())
-                }
-                Fetched.Absent -> {
-                    imageryGaps.mark(step.z, step.x, step.y)
-                    return missing()
-                }
-                Fetched.Failed -> return missing()
+        val reachable = imagery.reachable(tile.z, tile.x, tile.y) { z, x, y ->
+            // Ancestors are loaded in full: zooming out a step then finds them in the cache.
+            when (load(imageryUrl(Tile(z, x, y)))) {
+                is Fetched.Data -> DeepImagery.Probe.FOUND
+                Fetched.Absent -> DeepImagery.Probe.ABSENT
+                Fetched.Failed -> DeepImagery.Probe.FAILED
             }
         }
-        return missing()
+        if (!reachable) return missing()
+        return when (val result = load(imageryUrl(tile))) {
+            is Fetched.Data -> {
+                imagery.record(tile.z, tile.x, tile.y, true)
+                response(result.type, result.bytes.inputStream())
+            }
+            Fetched.Absent -> {
+                imagery.record(tile.z, tile.x, tile.y, false)
+                missing()
+            }
+            Fetched.Failed -> missing()
+        }
     }
+
 
     private fun download(url: String): WebResourceResponse {
         val result = load(url) as? Fetched.Data ?: return missing()

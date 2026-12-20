@@ -76,6 +76,7 @@ import org.gridfield.app.data.WaypointSymbol
 import org.gridfield.app.map.BaseMap
 import org.gridfield.app.map.FeatureOverlays
 import org.gridfield.app.map.FixOverlay
+import org.gridfield.app.map.ImageryTileProvider
 import org.gridfield.app.map.LocationFix
 import org.gridfield.app.map.MgrsCoordinates
 import org.gridfield.app.map.STREET_DETAIL_ZOOM
@@ -219,8 +220,8 @@ class MainActivity : ComponentActivity() {
         configuration.isMapTileDownloaderFollowRedirects = true
 
         val current = model.state.value.settings
-        map = MapView(this).apply {
-            setTileSource(current.basemap.source)
+        map = MapView(this, ImageryTileProvider(applicationContext, current.basemap.source)).apply {
+
             setTilesScaledToDpi(true)
             setMinZoomLevel(2.0)
             setMaxZoomLevel(22.0)
