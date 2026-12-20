@@ -4,8 +4,13 @@ Notable changes to GridField are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- A user guide in `docs/USER_GUIDE.md` that covers every feature, with screenshots.
+
 ### Changed
 
+- The README now opens with screenshots, a feature list, and install steps. The detailed usage sections moved to the user guide.
 - Satellite imagery in the 3D view is sharper on dense screens. The view now picks the imagery level that matches the screen's pixels, where deeper imagery exists. It downloads more imagery tiles than before. At the closest zoom the ground nearest the camera stays soft, because no deeper imagery exists to draw there.
 
 ## [1.8.1] - 2026-12-19
